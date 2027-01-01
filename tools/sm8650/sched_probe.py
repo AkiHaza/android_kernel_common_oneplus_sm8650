@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Cross-check Oplus scheduling modules and a private copy of two ACK translation units."""
+"""Cross-check Oplus scheduling modules and a private copy of three ACK translation units."""
 
 import argparse
 from graphlib import TopologicalSorter
@@ -22,8 +22,10 @@ EAS = "oplus_bsp_eas_opt"
 FB = "oplus_bsp_frame_boost"
 WALT_MODULE = "sched_walt"
 TICK = "android_vh_account_process_tick_gran"
-MISSING = {"__tracepoint_" + TICK, "__tracepoint_android_rvh_place_entity", "sysctl_sched_latency"}
-CORE = ("kernel/sched/cputime.c", "kernel/sched/build_policy.c",
+STORAGE = "android_task_vendor_data_size"
+MISSING = {STORAGE, "__tracepoint_" + TICK, "__tracepoint_android_rvh_place_entity", "sysctl_sched_latency"}
+CORE = ("kernel/fork.c", "include/linux/sched/task.h",
+        "kernel/sched/cputime.c", "kernel/sched/build_policy.c",
         "kernel/sched/vendor_hooks.c", "include/trace/hooks/sched.h")
 
 
@@ -31,7 +33,8 @@ def profile(args, cpu, cache):
     config = (args.msm61 / "arch/arm64/configs/vendor/pineapple_GKI.config").read_text()
     kconfig = (cpu / "sched/Kconfig").read_text()
     gki = (cache / ".config").read_text().splitlines()
-    for name in ("FAIR_GROUP_SCHED", "SCHED_HW_PRESSURE", "CPU_FREQ", "IRQ_TIME_ACCOUNTING"):
+    for name in ("FAIR_GROUP_SCHED", "SCHED_HW_PRESSURE", "CPU_FREQ", "IRQ_TIME_ACCOUNTING",
+                 "ARCH_WANTS_DYNAMIC_TASK_STRUCT", "GKI_DYNAMIC_TASK_STRUCT_SIZE"):
         require(f"CONFIG_{name}=y" in gki, f"missing GKI option {name}")
     enabled = dict(re.findall(r"^(CONFIG_\w+)=([ym])$", config, re.M))
     extra = ["CONFIG_LOCKING_PROTECT", "CONFIG_PCPU_RWSEM_LOCKING_PROTECT",
@@ -87,7 +90,7 @@ def prepare(tmp, args, cpu, enabled):
         dest = tmp / "ack" / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.root / "common" / name, dest)
-    for name in ("sched-tick", "sched-assist", "eas"):
+    for name in ("sched-tick", "sched-assist", "eas", "walt-storage"):
         subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
                         HERE / f"patches/{name}-probe.patch"], cwd=tmp, check=True)
     # WALT occupies the beginning of task_group vendor data. SA stores a
@@ -105,16 +108,22 @@ const unsigned long probe_sa_slot = OPLUS_SG_IDX * sizeof(TG_DATA[0]);
 def check_core(tmp, cache, tools):
     # Compile the real aggregation unit. cputime.c is included by build_policy.c.
     # No vendor -D overrides, external module flags, changes to common, or KMI additions.
-    for name in ("build_policy", "vendor_hooks"):
-        flags = cached_flags(cache, f"kernel/sched/.{name}.o.cmd")
-        macros = [f'-DKBUILD_MODFILE="kernel/sched/{name}"', f'-DKBUILD_MODNAME="{name}"',
+    for source in ("kernel/fork", "kernel/sched/build_policy", "kernel/sched/vendor_hooks"):
+        name = Path(source).name
+        flags = cached_flags(cache, Path(source).parent / f".{name}.o.cmd")
+        macros = [f'-DKBUILD_MODFILE="{source}"', f'-DKBUILD_MODNAME="{name}"',
                   f'-D__KBUILD_MODNAME=kmod_{name}', f'-DKBUILD_BASENAME="{name}"']
         out = tmp / (name + ".bc")
         subprocess.run([tools / "clang", "-I" + str(tmp / "ack/include"), *flags, *macros,
-                        "-emit-llvm", "-c", "-o", out, tmp / f"ack/kernel/sched/{name}.c"],
+                        "-emit-llvm", "-c", "-o", out, tmp / f"ack/{source}.c"],
                        cwd=cache, check=True)
         symbols = {tuple(row.split()[:2]) for row in
                    run(tools / "llvm-nm", "--format=posix", out).splitlines()}
+        if name == "fork":
+            require((STORAGE, "T") in symbols and ("__export_symbol_" + STORAGE, "t") in symbols,
+                    "no candidate task size export")
+            print(f"ACK candidate fork: {STORAGE} checked", flush=True)
+            continue
         for prefix in ("__tracepoint_", "__traceiter_"):
             symbol = prefix + TICK
             if name == "build_policy":
@@ -170,8 +179,8 @@ def probe(args, tmp):
         require(required <= results[module][2], f"missing IR exports from {module}")
     require({"benchmark_init", "sched_assist_spread_tasks"} <= results[WALT_MODULE][0],
             "missing Oplus WALT objects")
-    require({"sa_set_cpu_capacity", "oplus_scale_capacity"} <= results[WALT_MODULE][1],
-            "missing WALT capacity consumers")
+    require({STORAGE, "sa_set_cpu_capacity", "oplus_scale_capacity"} <= results[WALT_MODULE][1],
+            "missing WALT capacity or storage consumers")
     providers = set()
     for path in (args.bin / "common/kernel_aarch64/Module.symvers",
                  device / "smem/smem_Module.symvers", device / "socinfo/socinfo_Module.symvers"):

@@ -1,0 +1,47 @@
+diff --git a/ack/include/linux/sched/task.h b/ack/include/linux/sched/task.h
+--- a/ack/include/linux/sched/task.h
++++ b/ack/include/linux/sched/task.h
+@@ -60,0 +61 @@
++unsigned int android_task_vendor_data_size(void);
+diff --git a/ack/kernel/fork.c b/ack/kernel/fork.c
+--- a/ack/kernel/fork.c
++++ b/ack/kernel/fork.c
+@@ -790,0 +791,11 @@
++#ifdef CONFIG_GKI_DYNAMIC_TASK_STRUCT_SIZE
++/* Cache the requested tail length, excluding any allocator padding. */
++static unsigned int task_vendor_bytes __ro_after_init;
++
++unsigned int android_task_vendor_data_size(void)
++{
++	return task_vendor_bytes;
++}
++EXPORT_SYMBOL_GPL(android_task_vendor_data_size);
++#endif
++
+@@ -821,0 +833,5 @@
++
++#ifdef CONFIG_GKI_DYNAMIC_TASK_STRUCT_SIZE
++	if (arch_task_struct_size > sizeof(struct task_struct))
++		task_vendor_bytes = arch_task_struct_size - sizeof(struct task_struct);
++#endif
+diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
+--- a/kernel/sched/walt/walt.c
++++ b/kernel/sched/walt/walt.c
+@@ -6249,0 +6250,11 @@
++	unsigned int bytes = android_task_vendor_data_size();
++	int ret;
++
++	BUILD_BUG_ON(sizeof(struct walt_task_struct) > sizeof(vendor_data_pad));
++	BUILD_BUG_ON(__alignof__(struct walt_task_struct) > __alignof__(u64));
++	if (bytes < sizeof(struct walt_task_struct)) {
++		pr_err("WALT needs %zu task vendor bytes, got %u\n",
++		       sizeof(struct walt_task_struct), bytes);
++		return -ENOSPC;
++	}
++
+@@ -6253 +6264 @@
+-	register_trace_android_vh_update_topology_flags_workfn(
++	ret = register_trace_android_vh_update_topology_flags_workfn(
+@@ -6254,0 +6266,2 @@
++	if (ret)
++		return ret;
