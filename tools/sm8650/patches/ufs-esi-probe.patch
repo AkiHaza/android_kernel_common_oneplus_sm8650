@@ -1,0 +1,272 @@
+diff --git a/drivers/ufs/host/ufs-qcom.h b/drivers/ufs/host/ufs-qcom.h
+--- a/drivers/ufs/host/ufs-qcom.h
++++ b/drivers/ufs/host/ufs-qcom.h
+@@ -760,0 +761,5 @@
++	struct ufs_qcom_irq *esi_irqs;
++	unsigned int nr_esi;
++	int esi_state;
++	struct hlist_node esi_node;
++	cpumask_t esi_high;
+diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
+--- a/drivers/ufs/host/ufs-qcom.c
++++ b/drivers/ufs/host/ufs-qcom.c
+@@ -1578,44 +1578 @@
+-/**
+- * ufs_qcom_populate_available_cpus - Populate all the available cpu masks -
+- * Silver, gold and gold prime.
+- * @hba: per adapter instance
+- */
+-static void ufs_qcom_populate_available_cpus(struct ufs_hba *hba)
+-{
+-	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+-	int cid_cpu[MAX_NUM_CLUSTERS] = {-1, -1, -1, -1};
+-	int cid = -1;
+-	int prev_cid = -1;
+-	int cpu = 0;
+-	/*
+-	 * Due to Logical contiguous CPU numbering, one to one mapping
+-	 * between physical and logical cpu is no more applicable.
+-	 * Hence we are not passing cpu mask from the device tree.
+-	 * Hence populate the cpu mask dynamically as below.
+-	 */
+-	for_each_cpu(cpu, cpu_possible_mask) {
+-		cid = topology_cluster_id(cpu);
+-		if (cid != prev_cid) {
+-			cid_cpu[cid] = cpu;
+-			prev_cid = cid;
+-		}
+-	}
+-
+-	if (cid_cpu[CLUSTER_0] != -1) {
+-		host->cluster_mask[CLUSTER_0].bits[0] =
+-			topology_cluster_cpumask(cid_cpu[CLUSTER_0])->bits[0];
+-	}
+-	if (cid_cpu[CLUSTER_1] != -1) {
+-		host->cluster_mask[CLUSTER_1].bits[0] =
+-			topology_cluster_cpumask(cid_cpu[CLUSTER_1])->bits[0];
+-	}
+-	if (cid_cpu[CLUSTER_2] != -1) {
+-		host->cluster_mask[CLUSTER_2].bits[0] =
+-			topology_cluster_cpumask(cid_cpu[CLUSTER_2])->bits[0];
+-	}
+-
+-	if (cid_cpu[CLUSTER_3] != -1) {
+-		host->cluster_mask[CLUSTER_3].bits[0] =
+-			topology_cluster_cpumask(cid_cpu[CLUSTER_3])->bits[0];
+-	}
+-}
++#include "ufs-esi.h"
+@@ -1643,55 +1599,0 @@
+-}
+-
+-static void ufs_qcom_set_esi_affinity_hint(struct ufs_hba *hba)
+-{
+-	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+-	cpumask_t affinity_mask;
+-	const cpumask_t *mask;
+-	struct msi_desc *desc;
+-	unsigned int set = IRQ_NO_BALANCING;
+-	unsigned int clear = 0;
+-	unsigned int num_cpu = 0;
+-	int ret, i = 0;
+-
+-	if (!(host->cluster_mask[CLUSTER_3].bits[0] || host->cluster_mask[CLUSTER_2].bits[0] ||
+-			host->cluster_mask[CLUSTER_1].bits[0]))
+-		return;
+-
+-	ufs_qcom_msi_lock_descs(hba);
+-	msi_for_each_desc(desc, hba->dev, MSI_DESC_ALL) {
+-		/* Check if target has 4 cpu clusters configuration */
+-		if (host->cluster_mask[CLUSTER_3].bits[0]) {
+-			affinity_mask.bits[0] = host->cluster_mask[CLUSTER_2].bits[0] |
+-						host->cluster_mask[CLUSTER_3].bits[0];
+-		}
+-
+-		/* Check if the target has 3 cpu cluster configuration */
+-		else if (host->cluster_mask[CLUSTER_2].bits[0])  {
+-			if (cpumask_subset(get_cpu_mask(i), &host->cluster_mask[CLUSTER_1]) &&
+-					(num_cpu++ <= 2))
+-				affinity_mask = host->cluster_mask[CLUSTER_2];
+-			else
+-				affinity_mask = host->cluster_mask[CLUSTER_1];
+-		}
+-
+-		else
+-			affinity_mask = host->cluster_mask[CLUSTER_1];
+-
+-		mask = &affinity_mask;
+-		irq_modify_status(desc->irq, clear, set);
+-		ret = irq_set_affinity_hint(desc->irq, mask);
+-		if (ret < 0)
+-			dev_err(hba->dev, "%s: Failed to set affinity hint to cpu for ESI %d, err = %d\n",
+-					__func__, desc->irq, ret);
+-		i++;
+-	}
+-	ufs_qcom_msi_unlock_descs(hba);
+-}
+-
+-static int ufs_qcom_cpu_online(unsigned int cpu)
+-{
+-	struct ufs_hba *hba = ufs_qcom_hosts[0]->hba;
+-
+-	ufs_qcom_set_esi_affinity_hint(hba);
+-
+-	return 0;
+@@ -2532,21 +2433,0 @@
+-static void ufs_qcom_override_pa_h8time(struct ufs_hba *hba)
+-{
+-	int ret;
+-	u32 pa_h8time = 0;
+-
+-	ret = ufshcd_dme_get(hba, UIC_ARG_MIB(PA_HIBERN8TIME),
+-				&pa_h8time);
+-	if (ret) {
+-		dev_err(hba->dev, "Failed getting PA_HIBERN8TIME: %d\n", ret);
+-		return;
+-	}
+-
+-
+-	/* 1 implies 100 us */
+-	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(PA_HIBERN8TIME),
+-				pa_h8time + 1);
+-	if (ret)
+-		dev_err(hba->dev, "Failed updating PA_HIBERN8TIME: %d\n", ret);
+-
+-}
+-
+@@ -2614,3 +2494,0 @@
+-
+-	if (hba->dev_quirks & UFS_DEVICE_QUIRK_PA_HIBER8TIME)
+-		ufs_qcom_override_pa_h8time(hba);
+@@ -4658,33 +4535,0 @@
+-/*feature-iostack-v001-begin*/
+-#define IOSTACK_WORK_DELAY  (10 * HZ)
+-static void iostack_monitor_work(struct work_struct *work)
+-{
+-	struct ufs_qcom_host *host = container_of(to_delayed_work(work),
+-							struct ufs_qcom_host,
+-							iostack_work);
+-	struct ufs_hba *hba = host->hba;
+-	struct msi_desc *desc;
+-	unsigned int irqs = 0;
+-	unsigned int self_block = hba->host->host_self_blocked;
+-
+-	if (is_mcq_enabled(hba)) {
+-		ufs_qcom_msi_lock_descs(hba);
+-		msi_for_each_desc(desc, hba->dev, MSI_DESC_ALL) {
+-			irqs += kstat_irqs_usr(desc->irq);
+-		}
+-		ufs_qcom_msi_unlock_descs(hba);
+-	} else {
+-		irqs = kstat_irqs_usr(hba->irq);
+-	}
+-
+-	pr_err("iostack: irqs = %d, self-block = %d\n", irqs, self_block);
+-	schedule_delayed_work(&host->iostack_work, IOSTACK_WORK_DELAY);
+-}
+-
+-static void ufs_iostack_init(struct ufs_qcom_host *host)
+-{
+-	INIT_DELAYED_WORK(&host->iostack_work, iostack_monitor_work);
+-	schedule_delayed_work(&host->iostack_work, IOSTACK_WORK_DELAY);
+-}
+-/*feature-iostack-v001-end*/
+-
+@@ -4966,0 +4812 @@
++	ufs_qcom_exit_esi(host);
+@@ -6211,93 +6056,0 @@
+-static void ufs_qcom_write_msi_msg(struct msi_desc *desc, struct msi_msg *msg)
+-{
+-	struct device *dev = msi_desc_to_dev(desc);
+-	struct ufs_hba *hba = dev_get_drvdata(dev);
+-
+-	ufshcd_mcq_config_esi(hba, msg);
+-}
+-
+-static irqreturn_t ufs_qcom_mcq_esi_handler(int irq, void *data)
+-{
+-	struct msi_desc *desc = data;
+-	struct device *dev = msi_desc_to_dev(desc);
+-	struct ufs_hba *hba = dev_get_drvdata(dev);
+-	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+-	u32 id = desc->msi_index;
+-	struct ufs_hw_queue *hwq = &hba->uhq[id];
+-
+-	ufs_qcom_log_str(host, "!,%d,%u\n", irq, id);
+-	ufshcd_mcq_write_cqis(hba, 0x1, id);
+-	atomic_add(1, &host->cqhp_update_pending);
+-	ufshcd_mcq_poll_cqe_lock(hba, hwq);
+-	atomic_sub(1, &host->cqhp_update_pending);
+-
+-	return IRQ_HANDLED;
+-}
+-
+-static int ufs_qcom_config_esi(struct ufs_hba *hba)
+-{
+-	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+-	struct msi_desc *desc;
+-	struct msi_desc *failed_desc = NULL;
+-	int nr_irqs, ret;
+-
+-	if (host->esi_enabled)
+-		return 0;
+-
+-	/*
+-	 * 1. We only handle CQs as of now.
+-	 * 2. Poll queues do not need ESI.
+-	 */
+-	nr_irqs = hba->nr_hw_queues - hba->nr_queues[HCTX_TYPE_POLL];
+-	ret = platform_msi_domain_alloc_irqs(hba->dev, nr_irqs,
+-					     ufs_qcom_write_msi_msg);
+-	if (ret) {
+-		dev_err(hba->dev, "Failed to request Platform MSI %d\n", ret);
+-		goto out;
+-	}
+-
+-	ufs_qcom_msi_lock_descs(hba);
+-	msi_for_each_desc(desc, hba->dev, MSI_DESC_ALL) {
+-		ret = devm_request_irq(hba->dev, desc->irq,
+-				       ufs_qcom_mcq_esi_handler,
+-				       IRQF_SHARED, "qcom-mcq-esi", desc);
+-		if (ret) {
+-			dev_err(hba->dev, "%s: Fail to request IRQ for %d, err = %d\n",
+-				__func__, desc->irq, ret);
+-			failed_desc = desc;
+-			break;
+-		}
+-	}
+-	ufs_qcom_msi_unlock_descs(hba);
+-
+-	if (ret) {
+-		/* Rewind */
+-		ufs_qcom_msi_lock_descs(hba);
+-		msi_for_each_desc(desc, hba->dev, MSI_DESC_ALL) {
+-			if (desc == failed_desc)
+-				break;
+-			devm_free_irq(hba->dev, desc->irq, hba);
+-		}
+-		ufs_qcom_msi_unlock_descs(hba);
+-		platform_msi_domain_free_irqs(hba->dev);
+-	} else {
+-		if (host->hw_ver.major == 6 && host->hw_ver.minor == 0 &&
+-		    host->hw_ver.step == 0) {
+-			ufshcd_writel(hba,
+-				      ufshcd_readl(hba, REG_UFS_CFG3) | 0x1F000,
+-				      REG_UFS_CFG3);
+-		}
+-		ufshcd_mcq_enable_esi(hba);
+-	}
+-
+-out:
+-	if (!ret) {
+-		ufs_qcom_set_esi_affinity_hint(hba);
+-		cpuhp_setup_state_nocalls(CPUHP_AP_ONLINE_DYN,
+-					"ufs_qcom:online", ufs_qcom_cpu_online, NULL);
+-		host->esi_enabled = true;
+-	}
+-
+-	return ret;
+-}
+-
+@@ -7064 +6816,0 @@
+-	platform_msi_domain_free_irqs(hba->dev);

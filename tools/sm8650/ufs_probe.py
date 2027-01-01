@@ -112,6 +112,9 @@ def prepare(tmp, args):
         require(code.count("ufsf_register_hooks(hba)") == 1 and
                 code.count("ufsf_unregister_hooks(hba)") == 3 and
                 "ufs_samsung_register_hooks" not in code, "unexpected host hook lifecycle")
+    if getattr(args, "esi", False):
+        from ufs_esi_probe import prepare_esi
+        prepare_esi(tmp, args, host)
     return [vendor / (name + ".c") for name in FEATURES]
 
 
@@ -185,8 +188,15 @@ def probe(tmp, args):
     print("Vendor IR:", ", ".join(FEATURES), "with UFSTW_RESTORE_WB=y")
     print(f"{len(imports)} imports, {len(imports & providers)} in real symvers, {len(missing)} missing")
     print("Unresolved:", ", ".join(sorted(missing)) or "none")
-    print("Temporary ACK and feature IR only. No host, ICE, DDK, CRC or hardware validation.")
+    print("IR preflight only. No full host, ICE, DDK, CRC or hardware validation.")
     require(not missing - {EXT}, f"unexpected unresolved symbols {sorted(missing - {EXT})}")
+    if args.esi:
+        from ufs_esi_probe import probe_esi
+        gaps = probe_esi(tmp, args, host, tools, cache, options, providers)
+        require(not gaps - {"msm_minidump_enabled", "msm_minidump_add_region"},
+                f"unexpected IPC imports: {sorted(gaps)}")
+        missing |= gaps
+        print("Unresolved across features, ESI and IPC:", ", ".join(sorted(missing)) or "none")
     if args.require_kmi:
         require(not missing, "DDK blocked by missing exports")
 
@@ -195,9 +205,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "bin", "msm61"):
         parser.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
+    parser.add_argument("--esi", action="store_true", help="include hooks, ESI subset and IPC")
     parser.add_argument("--hooks", action="store_true", help="probe the host-scoped callbacks too")
     parser.add_argument("--require-kmi", action="store_true")
     args = parser.parse_args()
+    args.hooks |= args.esi
     check_inputs(args)
     with TemporaryDirectory(dir=args.root / "out", prefix="ufs-probe.") as directory:
         probe(Path(directory), args)
