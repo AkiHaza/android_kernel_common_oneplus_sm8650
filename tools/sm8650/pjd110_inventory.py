@@ -179,6 +179,9 @@ def ddk_selection(deps, candidates):
         expect.update(n + ".ko" for n in EXTRA)
         if "msm_performance.ko" in candidates:
             expect.add("msm_performance.ko")
+            if "thermal_pause.ko" in candidates:
+                from waffle_cooling import NAMES
+                expect.update(n + ".ko" for n in NAMES)
         require(len(deps) == 82 + len(expect), "extended CPU candidates require waffle_power")
     require(set(candidates) == expect, "review isolated Kbuild outputs")
     for power in (False, True):
@@ -202,6 +205,13 @@ def compare_build(args, tmp, report, order, hard, graph):
     if len(candidates) > 6:
         import waffle_sched
         waffle_sched.compare_stock(tmp / "ramdisk0", candidates)
+    if "thermal_pause.ko" in candidates:
+        import waffle_cooling
+        for name in waffle_cooling.NAMES:
+            key = name + ".ko"
+            waffle_cooling.check(tmp / "ramdisk0" / key, stock=True)
+            waffle_cooling.check(candidates[key])
+        print("CN01 CPU cooling exports, WALT and hotplug providers and the statistics hook checked.")
     matched = hard & built.keys()
     needed = closure(matched, deps)
     soft = candidates.keys() & {"msm_performance.ko"}

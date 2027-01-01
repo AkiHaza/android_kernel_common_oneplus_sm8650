@@ -160,7 +160,10 @@ def main():
     parser.add_argument("--power", action="store_true", help="include waffle_power in the six-module check")
     parser.add_argument("--waffle-sched", action="store_true", help="include the 12 additional PJD110 CPU modules")
     parser.add_argument("--waffle-perf", action="store_true", help="also include msm_performance")
+    parser.add_argument("--waffle-cooling", action="store_true", help="include thermal_pause and cpu_hotplug")
     args = parser.parse_args()
+    if args.waffle_cooling:
+        args.waffle_perf = True
     if args.waffle_perf:
         args.waffle_sched = True
     if args.waffle_sched:

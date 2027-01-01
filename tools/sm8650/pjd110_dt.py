@@ -175,6 +175,8 @@ def cpu_domains(tree):
 
 
 def review(trees, table, tmp, tools, report):
+    from pjd110_cooling import cooling, write_report
+    cooling_rows = None
     bases, combinations = {}, Counter()
     while trees:
         size, = cells(trees[4:8])
@@ -210,12 +212,16 @@ def review(trees, table, tmp, tools, report):
             storage(tree)
             power(tree)
             cpu_domains(tree)
+            mapping = cooling(tree)
+            require(cooling_rows is None or mapping == cooling_rows, "cooling differs across overlays")
+            cooling_rows = mapping
             merged.unlink()
             combinations[(project, hw, *pair)] += 1
             rows.append(f"{i}\t{project}\t{','.join(map(str, hw))}\t{pair[0]}\t{pair[1]}\t{base.stem[5:]}")
     expected = Counter((p, h, s, r) for p in (22825, 22877) for h in ((24, 16), (40, 25, 32, 33), (8, 9))
                        for s in (557, 577) for r in (65536, 131072))
     require(combinations == expected, "incomplete SoC/revision coverage")
+    write_report(report, cooling_rows)
     (report / "pjd110-dt.tsv").write_text("\n".join(rows) + "\n")
     print("8 base DTBs, 12 overlays, 24 matching merges. UFS/PHY, ICE windows, fastmap and MSI checked.")
     print("PDC, CPUCP, SCMI, QMP, SPMI, RTC, PON, RPMh and DCVS topology checked.")
