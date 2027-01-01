@@ -52,3 +52,13 @@
 [构建记录和需真机验证的项目](sm8650/gunyah.md)涵盖本轮两次增量。首轮 gh_irq_lend 在沙箱里缺少相对引用头文件，修正该目标后 12.904 秒通过。没有重编 GKI。14 个未签名模块的 651 条导入全部匹配，含 89 条跨模块导入。另用隔离的 depmod 检查，无诊断。9 个名称在 EX01 的 144 个早期模块中。其余 5 个属于后续加载项。
 
 gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他驱动再评估设备 KMI 需求。WALT 依赖 SMEM、socinfo，原厂另有 sched-penalty 和 Oplus 条件对象。下一步先确认这些依赖以及 UFS、时钟和引脚控制的缺口。国行实装、固件能力、可信加载、开机及日用功能均未验证。没有制作可刷镜像，未使用子代理，未操作手机。
+
+## 2027-01-01 · 平台基础驱动和引脚控制
+
+| 提交 | 改动和审阅重点 |
+|---|---|
+| [e66433edb](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/e66433edbb6fb8706b51b3f60ce088aa4929a8f6) | SMEM、硬件锁、socinfo 和 IPCC。保留原厂 SoC 名称 |
+| [fe3797487](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/fe3797487f3256115d69f9d59232943e96efa3c3) | Pineapple 的 EGPIO、休眠路径、平铺 GPIO 列表和 TLMM 共享回收 |
+| [58b01893b](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/58b01893b660cc90467bf398398a0b064444cf43) | 扩展依赖图和配置检查，对照原厂引脚表及基础 DTS |
+
+[构建及复核](sm8650/platform.md)新增 7 个模块，一次增量通过。累计 1 次内核全编、4 次增量。21 个模块的 902 条导入 CRC 匹配，8 个单元测试通过，隔离 depmod 无诊断。EX01 的 144 个早期模块中有 15 个同名。下一步审查 WALT、一加调度扩展及 UFS 启动依赖。国行实际 DT overlay、休眠、VM 重启与共享回收仍需验证。未操作手机、未生成可刷镜像、未使用子代理。

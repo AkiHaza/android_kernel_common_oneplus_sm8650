@@ -25,3 +25,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 ```
 
 14 个外置模块的合并构建、源码补丁和跨模块 CRC 校验见 [Gunyah 和固件模块](../../docs/sm8650/gunyah.md)。
+
+[平台合并目标](../../docs/sm8650/platform.md)包含上述 14 个模块以及 SMEM、硬件锁、socinfo、IPCC 和 3 个引脚相关模块。使用 `pineapple_platform` 可在一次构建中覆盖全部 21 个模块。验证时给 `verify_gunyah.py` 加 `--platform`，用 `check_pineapple.py` 另行核对一加 6.1 的源码表。
