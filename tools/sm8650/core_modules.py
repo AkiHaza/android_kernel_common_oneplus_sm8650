@@ -108,6 +108,9 @@ def write_kbuild(args, tmp, cache, files):
     if getattr(args, "waffle_cooling", False):
         import waffle_cooling
         lines.extend(waffle_cooling.kbuild(tmp, soc, enabled, defs, cache))
+    if getattr(args, "waffle_sensors", False):
+        import waffle_sensors
+        lines.extend(waffle_sensors.kbuild(tmp, soc, args.msm61, enabled, defs, cache))
     (tmp / "Kbuild").write_text("\n".join(lines) + "\n")
 
 
@@ -171,6 +174,9 @@ def check_modules(args, tmp, report):
     if getattr(args, "waffle_cooling", False):
         import waffle_cooling
         new.update(waffle_cooling.NAMES)
+    if getattr(args, "waffle_sensors", False):
+        import waffle_sensors
+        new.update(waffle_sensors.NAMES)
     existing = ddk_names(getattr(args, "power", False))
     device = args.bin / "device/oneplus/sm8650"
     mods = tmp / "modules"
@@ -221,6 +227,9 @@ def check_modules(args, tmp, report):
     if getattr(args, "waffle_cooling", False):
         for name in waffle_cooling.NAMES:
             waffle_cooling.check(mods / (name + ".ko"))
+    if getattr(args, "waffle_sensors", False):
+        for name in waffle_sensors.NAMES:
+            waffle_sensors.check(mods / (name + ".ko"))
     for name, refs in imports.items():
         compare_imports(name, refs, providers, deps[name])
     require(set(TopologicalSorter(deps).static_order()) == imports.keys(), "unexpected providers")
@@ -268,4 +277,7 @@ def candidates(args, out, cache, tools, elf, files, report):
     if getattr(args, "waffle_cooling", False):
         import waffle_cooling
         waffle_cooling.check_calls(tools, elf, tmp / "modules")
+    if getattr(args, "waffle_sensors", False):
+        import waffle_sensors
+        waffle_sensors.check_calls(tools, elf, tmp / "modules")
     check_modules(args, tmp, report)

@@ -154,6 +154,7 @@ def compare_symbols(args, modules, hard, system):
         if key == "system":
             require(versions == {RELEASE: 60}, "unexpected system release")
     print(len(table), "review symbols match EX01 including all user counts and example consumers.")
+    return layout, records
 
 
 def size_check(lz4, tmp, label, files, selected):
@@ -182,6 +183,9 @@ def ddk_selection(deps, candidates):
             if "thermal_pause.ko" in candidates:
                 from waffle_cooling import NAMES
                 expect.update(n + ".ko" for n in NAMES)
+                if "qcom_tsens.ko" in candidates:
+                    import waffle_sensors
+                    expect.update(n + ".ko" for n in waffle_sensors.NAMES)
         require(len(deps) == 82 + len(expect), "extended CPU candidates require waffle_power")
     require(set(candidates) == expect, "review isolated Kbuild outputs")
     for power in (False, True):
@@ -212,6 +216,13 @@ def compare_build(args, tmp, report, order, hard, graph):
             waffle_cooling.check(tmp / "ramdisk0" / key, stock=True)
             waffle_cooling.check(candidates[key])
         print("CN01 CPU cooling exports, WALT and hotplug providers and the statistics hook checked.")
+    if "qcom_tsens.ko" in candidates:
+        import waffle_sensors
+        for name in waffle_sensors.NAMES:
+            key = name + ".ko"
+            waffle_sensors.check(tmp / "ramdisk0" / key, stock=True)
+            waffle_sensors.check(candidates[key])
+        print("CN01 TSENS, BCL and thermal history exports and direct providers checked.")
     matched = hard & built.keys()
     needed = closure(matched, deps)
     soft = candidates.keys() & {"msm_performance.ko"}
@@ -276,7 +287,9 @@ def inventory(args, tmp, report):
     soft_dependencies(rd, hard, graph)
     modules = r | v | s
     compare_layout((r, v, s), orders, hard)
-    compare_symbols(args, modules, hard, s)
+    from pjd110_sources import report_sources
+    layout, records = compare_symbols(args, modules, hard, s)
+    report_sources(report, layout, modules, hard, records)
     for label, group in (("stock-early", hard), ("stock-vendor", r | v), ("stock-all", modules)):
         size_check(args.lz4, tmp, label, modules, group)
     compare_build(args, tmp, report, first, hard, graph)

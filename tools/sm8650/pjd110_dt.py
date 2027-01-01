@@ -176,6 +176,7 @@ def cpu_domains(tree):
 
 def review(trees, table, tmp, tools, report):
     from pjd110_cooling import cooling, write_report
+    from pjd110_sources import source_nodes, bcl_routes
     cooling_rows = None
     bases, combinations = {}, Counter()
     while trees:
@@ -213,6 +214,8 @@ def review(trees, table, tmp, tools, report):
             power(tree)
             cpu_domains(tree)
             mapping = cooling(tree)
+            source_nodes(tree)
+            bcl_routes(tree)
             require(cooling_rows is None or mapping == cooling_rows, "cooling differs across overlays")
             cooling_rows = mapping
             merged.unlink()

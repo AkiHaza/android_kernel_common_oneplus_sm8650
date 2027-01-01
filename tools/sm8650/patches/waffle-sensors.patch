@@ -1,0 +1,1392 @@
+diff --git a/tsens.c b/tsens.c
+--- a/tsens.c
++++ b/tsens.c
+@@ -22,0 +23 @@
++#include <linux/thermal_minidump.h>
+@@ -295,10 +296,2 @@
+-/**
+- * tsens_hw_to_mC - Return sign-extended temperature in mCelsius.
+- * @s:     Pointer to sensor struct
+- * @field: Index into regmap_field array pointing to temperature data
+- *
+- * This function handles temperature returned in ADC code or deciCelsius
+- * depending on IP version.
+- *
+- * Return: Temperature in milliCelsius on success, a negative errno will
+- * be returned in error cases
++/* Return the bus status separately. A sub-zero temperature is valid.
++ * Only live samples have a VALID bit. Trip fields are already masked.
+@@ -306 +299 @@
+-static int tsens_hw_to_mC(const struct tsens_sensor *s, int field)
++static int tsens_hw_to_mC(const struct tsens_sensor *s, int field, int *temp)
+@@ -309,4 +302,2 @@
+-	u32 resolution;
+-	u32 temp = 0, temp1 = 0, temp2 = 0, temp3 = 0;
+-	unsigned int status = 0;
+-	int ret = 0;
++	unsigned int status;
++	int ret;
+@@ -314,2 +305,6 @@
+-	resolution = priv->feat->last_temp_resolution;
+-	ret = regmap_field_read(priv->rf[field], &status);
++	if (field >= LAST_TEMP_0 && field <= LAST_TEMP_15 &&
++	    priv->feat->valid_bit)
++		ret = regmap_field_read_poll_timeout(priv->rf[field], status,
++				status & priv->feat->valid_bit, 1, 20000);
++	else
++		ret = regmap_field_read(priv->rf[field], &status);
+@@ -319,4 +314,4 @@
+-	/* VER_0 doesn't have VALID bit */
+-	if (tsens_version(priv) == VER_0) {
+-		temp = status;
+-		goto convert;
++	if (priv->feat->adc) {
++		if (priv->feat->last_temp_mask)
++			status &= priv->feat->last_temp_mask;
++		*temp = code_to_degc(status, s) * 1000;
+@@ -324,23 +319 @@
+-		temp1 = status & priv->feat->last_temp_mask;
+-		if (status & priv->feat->valid_bit) {
+-			temp = temp1;
+-			goto convert;
+-		}
+-		ret = regmap_field_read(priv->rf[field], &status);
+-		if (ret)
+-			return ret;
+-
+-		temp2 = status & priv->feat->last_temp_mask;
+-		if (status & priv->feat->valid_bit) {
+-			temp = temp2;
+-			goto convert;
+-		}
+-		ret = regmap_field_read(priv->rf[field], &status);
+-		if (ret)
+-			return ret;
+-
+-		temp3 = status & priv->feat->last_temp_mask;
+-		if (status & priv->feat->valid_bit) {
+-			temp = temp3;
+-			goto convert;
+-		}
++		*temp = sign_extend32(status, priv->feat->last_temp_resolution) * 100;
+@@ -348,13 +321 @@
+-
+-	if (temp1 == temp2)
+-		temp = temp2;
+-	else if (temp2 == temp3)
+-		temp = temp3;
+-
+-convert:
+-	/* Convert temperature from ADC code to milliCelsius */
+-	if (priv->feat->adc)
+-		return code_to_degc(temp, s) * 1000;
+-
+-	/* deciCelsius -> milliCelsius along with sign extension */
+-	return sign_extend32(temp, resolution) * 100;
++	return 0;
+@@ -527 +488,3 @@
+-		d->crit_thresh = tsens_hw_to_mC(s, CRIT_THRESH_0 + hw_id);
++		ret = tsens_hw_to_mC(s, CRIT_THRESH_0 + hw_id, &d->crit_thresh);
++		if (ret)
++			return ret;
+@@ -537,2 +500,6 @@
+-	d->up_thresh  = tsens_hw_to_mC(s, UP_THRESH_0 + hw_id);
+-	d->low_thresh = tsens_hw_to_mC(s, LOW_THRESH_0 + hw_id);
++	ret = tsens_hw_to_mC(s, UP_THRESH_0 + hw_id, &d->up_thresh);
++	if (ret)
++		return ret;
++	ret = tsens_hw_to_mC(s, LOW_THRESH_0 + hw_id, &d->low_thresh);
++	if (ret)
++		return ret;
+@@ -611 +578 @@
+-irqreturn_t tsens_cold_irq_thread(int irq, void *data)
++static irqreturn_t tsens_cold_irq_thread(int irq, void *data)
+@@ -647 +614 @@
+-	struct tsens_irq_data d;
++	struct tsens_irq_data d = {};
+@@ -655 +622 @@
+-			return ret;
++			return IRQ_NONE;
+@@ -664 +631 @@
+-				return ret;
++				return IRQ_NONE;
+@@ -679 +646 @@
+-		if (!tsens_threshold_violated(priv, hw_id, &d))
++		if (tsens_threshold_violated(priv, hw_id, &d) <= 0)
+@@ -688 +655,2 @@
+-		tsens_read_irq_state(priv, hw_id, s, &d);
++		if (tsens_read_irq_state(priv, hw_id, s, &d))
++			continue;
+@@ -717 +685 @@
+-	struct tsens_irq_data d;
++	struct tsens_irq_data d = {};
+@@ -728 +696 @@
+-		if (!tsens_threshold_violated(priv, hw_id, &d))
++		if (tsens_threshold_violated(priv, hw_id, &d) <= 0)
+@@ -777 +745 @@
+-	struct tsens_irq_data d;
++	struct tsens_irq_data d = {};
+@@ -779 +747 @@
+-	int high_val, low_val, cl_high, cl_low;
++	int high_val, low_val, cl_high, cl_low, ret;
+@@ -804,2 +772,7 @@
+-	regmap_field_write(priv->rf[LOW_THRESH_0 + hw_id], low_val);
+-	regmap_field_write(priv->rf[UP_THRESH_0 + hw_id], high_val);
++	ret = regmap_field_write(priv->rf[LOW_THRESH_0 + hw_id], low_val);
++	if (!ret)
++		ret = regmap_field_write(priv->rf[UP_THRESH_0 + hw_id], high_val);
++	if (ret) {
++		spin_unlock_irqrestore(&priv->ul_lock, flags);
++		return ret;
++	}
+@@ -860 +833,7 @@
+-	*temp = tsens_hw_to_mC(s, temp_idx);
++	int ret = tsens_hw_to_mC(s, temp_idx, temp);
++
++	if (ret)
++		return ret;
++	if (priv->tsens_md && s->tzd)
++		thermal_minidump_update_data(priv->tsens_md,
++					     thermal_zone_device_type(s->tzd), temp);
+@@ -900,0 +880,2 @@
++static struct dentry *tsens_root;
++
+@@ -962,4 +942,0 @@
+-	priv->debug_root = debugfs_lookup("tsens", NULL);
+-	if (!priv->debug_root)
+-		priv->debug_root = debugfs_create_dir("tsens", NULL);
+-
+@@ -967 +944 @@
+-	priv->debug = debugfs_create_dir(dev_name(&pdev->dev), priv->debug_root);
++	priv->debug = debugfs_create_dir(dev_name(&pdev->dev), tsens_root);
+@@ -1025,2 +1002 @@
+-static int init_cold_interrupt(struct tsens_priv *priv,
+-				struct platform_device *op, u32 ver_minor)
++static int init_cold_interrupt(struct tsens_priv *priv, u32 ver_minor)
+@@ -1028,6 +1004 @@
+-
+-	struct device *dev = priv->dev;
+-	int ret = 0;
+-
+-	if (tsens_version(priv) > VER_1_X &&  ver_minor > 5) {
+-		/* COLD interrupt is present only on v2.6+ */
++	if (tsens_version(priv) > VER_1_X && ver_minor > 5) {
+@@ -1035,8 +1006,3 @@
+-		priv->rf[COLD_STATUS] = devm_regmap_field_alloc(
+-						dev,
+-						priv->tm_map,
+-						priv->fields[COLD_STATUS]);
+-		if (IS_ERR(priv->rf[COLD_STATUS])) {
+-			ret = PTR_ERR(priv->rf[COLD_STATUS]);
+-			goto err_put_device;
+-		}
++		priv->rf[COLD_STATUS] = devm_regmap_field_alloc(priv->dev, priv->tm_map,
++							       priv->fields[COLD_STATUS]);
++		return PTR_ERR_OR_ZERO(priv->rf[COLD_STATUS]);
+@@ -1044,4 +1010 @@
+-
+-err_put_device:
+-	put_device(&op->dev);
+-	return ret;
++	return 0;
+@@ -1050 +1013 @@
+-int __init init_common(struct tsens_priv *priv)
++int init_common(struct tsens_priv *priv)
+@@ -1054 +1017 @@
+-	u32 ver_minor, ver_major = 0;
++	u32 ver_minor = 0, ver_major = 0;
+@@ -1228 +1191,3 @@
+-	ret = init_cold_interrupt(priv, op, ver_minor);
++	ret = init_cold_interrupt(priv, ver_minor);
++	if (ret)
++		goto err_put_device;
+@@ -1233 +1198 @@
+-		tsens_enable_irq(priv);
++		ret = tsens_enable_irq(priv);
+@@ -1372,0 +1338,7 @@
++static void tsens_drop_wake(void *data)
++{
++	int *irq = data;
++
++	disable_irq_wake(*irq);
++}
++
+@@ -1388 +1360 @@
+-		if (irq == -ENXIO)
++		if (irq == -ENXIO && tsens_version(priv) < VER_2_X)
+@@ -1407,2 +1379,5 @@
+-		else
+-			enable_irq_wake(irq);
++		else {
++			ret = enable_irq_wake(irq);
++			if (!ret)
++				ret = devm_add_action_or_reset(priv->dev, tsens_drop_wake, irq_num);
++		}
+@@ -1429 +1404 @@
+-		tsens_enable_irq(priv);
++		return tsens_enable_irq(priv);
+@@ -1441 +1416 @@
+-		disable_irq_nosync(priv->uplow_irq);
++		disable_irq(priv->uplow_irq);
+@@ -1446 +1421 @@
+-		disable_irq_nosync(priv->crit_irq);
++		disable_irq(priv->crit_irq);
+@@ -1457 +1432,4 @@
+-		tsens_reinit(priv);
++		int ret = tsens_reinit(priv);
++
++		if (ret)
++			return ret;
+@@ -1545 +1523 @@
+-		disable_irq_nosync(priv->uplow_irq);
++		disable_irq(priv->uplow_irq);
+@@ -1550 +1528 @@
+-		disable_irq_nosync(priv->crit_irq);
++		disable_irq(priv->crit_irq);
+@@ -1559 +1537,4 @@
+-	tsens_reinit(priv);
++	int ret = tsens_reinit(priv);
++
++	if (ret)
++		return ret;
+@@ -1586,2 +1567,7 @@
+-		if (IS_ERR(tzd))
+-			continue;
++		if (IS_ERR(tzd)) {
++			if (PTR_ERR(tzd) == -ENODEV &&
++			    !of_device_is_compatible(priv->dev->of_node, "qcom,tsens-v2"))
++				continue;
++			return dev_err_probe(priv->dev, PTR_ERR(tzd),
++					     "cannot register sensor %d\n", i);
++		}
+@@ -1589,2 +1575,5 @@
+-		if (priv->ops->enable)
+-			priv->ops->enable(priv, i);
++		if (priv->ops->enable) {
++			ret = priv->ops->enable(priv, i);
++			if (ret)
++				return ret;
++		}
+@@ -1623,0 +1613,3 @@
++		if (ret)
++			return ret;
++
+@@ -1637,4 +1629,2 @@
+-			if (IS_ERR(tzd)) {
+-				ret = 0;
+-				return ret;
+-			}
++			if (IS_ERR(tzd))
++				return PTR_ERR(tzd) == -ENODEV ? 0 : PTR_ERR(tzd);
+@@ -1649,0 +1640,16 @@
++/* Registered before zones and IRQs, so both have drained at release. */
++static void tsens_release(void *data)
++{
++	struct tsens_priv *priv = data;
++
++	debugfs_remove_recursive(priv->debug);
++	tsens_disable_irq(priv);
++	if (priv->ops->disable)
++		priv->ops->disable(priv);
++	thermal_minidump_unregister(priv->tsens_md);
++	if (priv->ipc_log1)
++		ipc_log_context_destroy(priv->ipc_log1);
++	if (priv->ipc_log)
++		ipc_log_context_destroy(priv->ipc_log);
++}
++
+@@ -1702 +1708,3 @@
+-	priv->feat = data->feat;
++	priv->feat = devm_kmemdup(dev, data->feat, sizeof(*priv->feat), GFP_KERNEL);
++	if (!priv->feat)
++		return -ENOMEM;
+@@ -1715,0 +1724,4 @@
++	ret = devm_add_action_or_reset(dev, tsens_release, priv);
++	if (ret)
++		return ret;
++
+@@ -1723,15 +1735,4 @@
+-	ret = tsens_register(priv);
+-	if (!ret)
+-		tsens_debug_init(pdev);
+-
+-	return ret;
+-}
+-
+-static void tsens_remove(struct platform_device *pdev)
+-{
+-	struct tsens_priv *priv = platform_get_drvdata(pdev);
+-
+-	debugfs_remove_recursive(priv->debug_root);
+-	tsens_disable_irq(priv);
+-	if (priv->ops->disable)
+-		priv->ops->disable(priv);
++	if (np)
++		priv->tsens_md = thermal_minidump_register(np->name);
++	tsens_debug_init(pdev);
++	return tsens_register(priv);
+@@ -1741,0 +1743 @@
++	.thaw = tsens_restore,
+@@ -1749 +1750,0 @@
+-	.remove_new = tsens_remove,
+@@ -1756 +1757,18 @@
+-module_platform_driver(tsens_driver);
++static int __init tsens_driver_init(void)
++{
++	int ret;
++
++	tsens_root = debugfs_create_dir("tsens", NULL);
++	ret = platform_driver_register(&tsens_driver);
++	if (ret)
++		debugfs_remove_recursive(tsens_root);
++	return ret;
++}
++module_init(tsens_driver_init);
++
++static void __exit tsens_driver_exit(void)
++{
++	platform_driver_unregister(&tsens_driver);
++	debugfs_remove_recursive(tsens_root);
++}
++module_exit(tsens_driver_exit);
+diff --git a/tsens.h b/tsens.h
+--- a/tsens.h
++++ b/tsens.h
+@@ -89 +89 @@
+-	u32 crit_thresh;
++	int crit_thresh;
+@@ -639 +639 @@
+- * @debug_root: pointer to debugfs dentry for all tsens
++ * @tsens_md: optional, per-controller thermal history
+@@ -668 +668 @@
+-	struct dentry			*debug_root;
++	struct minidump_data		*tsens_md;
+diff --git a/tsens-v1.c b/tsens-v1.c
+--- a/tsens-v1.c
++++ b/tsens-v1.c
+@@ -140 +140 @@
+-static int __init init_8956(struct tsens_priv *priv) {
++static int init_8956(struct tsens_priv *priv) {
+diff --git a/tsens-v0_1.c b/tsens-v0_1.c
+--- a/tsens-v0_1.c
++++ b/tsens-v0_1.c
+@@ -211 +211 @@
+-static int __init init_8226(struct tsens_priv *priv)
++static int init_8226(struct tsens_priv *priv)
+@@ -223 +223 @@
+-static int __init init_8909(struct tsens_priv *priv)
++static int init_8909(struct tsens_priv *priv)
+@@ -244 +244 @@
+-static int __init init_8939(struct tsens_priv *priv) {
++static int init_8939(struct tsens_priv *priv) {
+@@ -259 +259 @@
+-static int __init init_9607(struct tsens_priv *priv)
++static int init_9607(struct tsens_priv *priv)
+diff --git a/qti_bcl_pmic5.c b/qti_bcl_pmic5.c
+--- a/qti_bcl_pmic5.c
++++ b/qti_bcl_pmic5.c
+@@ -21,0 +22,8 @@
++#include <linux/idr.h>
++#include <linux/power_supply.h>
++
++#define CREATE_TRACE_POINTS
++#include "waffle_bcl_trace.h"
++
++#define ANA_MAJOR_OFFSET 0x03
++#define BCL_GEN4_ANA_MAJOR 3
+@@ -139,0 +148 @@
++	bool revision_scaling;
+@@ -168,2 +177,2 @@
+-static struct bcl_device *bcl_devices[MAX_PERPH_COUNT];
+-static int bcl_device_ct;
++static DEFINE_IDA(bcl_ids);
++static struct dentry *bcl_root;
+@@ -178 +187 @@
+-void bcl_pmic5_notifier_register(struct notifier_block *n)
++static void bcl_unregister_notifier(void *arg)
+@@ -180,2 +189 @@
+-	blocking_notifier_chain_register(&bcl_pmic5_notifier, n);
+-}
++	struct bcl_device *bcl = arg;
+@@ -183,3 +191 @@
+-void bcl_pmic5_notifier_unregister(struct notifier_block *n)
+-{
+-	blocking_notifier_chain_unregister(&bcl_pmic5_notifier, n);
++	blocking_notifier_chain_unregister(&bcl_pmic5_notifier, &bcl->nb);
+@@ -335 +341 @@
+-		*val = (int)div_s64(*val * 1000, scaling_factor);
++		*val = (int)div_s64((s64)*val * 1000, scaling_factor);
+@@ -337 +343 @@
+-		*val = (int)div_s64(*val * 2000 * 2, scaling_factor);
++		*val = (int)div_s64((s64)*val * 2000 * 2, scaling_factor);
+@@ -339 +345 @@
+-		*val = (int)div_s64(*val * 1000 * bcl_ibat_ext_ranges[BCL_IBAT_RANGE_LVL0],
++		*val = (int)div_s64((s64)*val * 1000 * bcl_ibat_ext_ranges[BCL_IBAT_RANGE_LVL0],
+@@ -342 +348 @@
+-		*val = (int)div_s64(*val * 2000 * bcl_ibat_ext_ranges[BCL_IBAT_RANGE_LVL0],
++		*val = (int)div_s64((s64)*val * 2000 * bcl_ibat_ext_ranges[BCL_IBAT_RANGE_LVL0],
+@@ -352 +358 @@
+-		*val = (int)div_s64(*val * scaling_factor, 1000);
++		*val = (int)div_s64((s64)*val * scaling_factor, 1000);
+@@ -354 +360 @@
+-		*val = (int)div_s64(*val * scaling_factor, 2 * 1000);
++		*val = (int)div_s64((s64)*val * scaling_factor, 2 * 1000);
+@@ -356 +362 @@
+-		*val = (int)div_s64(*val * scaling_factor,
++		*val = (int)div_s64((s64)*val * scaling_factor,
+@@ -376,0 +383,20 @@
++static bool bcl_single_byte(struct bcl_device *bcl)
++{
++	if (bcl->desc->revision_scaling)
++		return bcl->dig_major < BCL_GEN4_MAJOR_REV;
++	return bcl->desc->one_byte_reg;
++}
++
++static bool bcl_rev5_scale(struct bcl_device *bcl)
++{
++	return bcl->dig_major >= BCL_GEN4_MAJOR_REV &&
++	       (!bcl->desc->revision_scaling || bcl->ana_major >= BCL_GEN4_ANA_MAJOR);
++}
++
++static int bcl_ibat_scale(struct bcl_device *bcl)
++{
++	if (bcl->desc->revision_scaling && !bcl_rev5_scale(bcl))
++		return BCL_IBAT_COTTID_SCALING;
++	return bcl->desc->ibat_scaling_factor;
++}
++
+@@ -385,3 +410,0 @@
+-	if (bat_data->irq_freed)
+-		return 0;
+-
+@@ -415 +438 @@
+-	else if (bat_data->dev->dig_major >= BCL_GEN4_MAJOR_REV)
++	else if (bcl_rev5_scale(bat_data->dev))
+@@ -427,0 +451,5 @@
++	if (!bat_data->dev->ibat_ccm_enabled && !bat_data->dev->ibat_ccm_lando_enabled &&
++	    (thresh_value < S8_MIN || thresh_value > S8_MAX)) {
++		ret = -ERANGE;
++		goto set_trip_exit;
++	}
+@@ -480 +508 @@
+-	if (bcl_perph->desc->one_byte_reg)
++	if (bcl_single_byte(bcl_perph))
+@@ -489 +517 @@
+-	if (bcl_perph->desc->one_byte_reg)
++	if (bcl_single_byte(bcl_perph))
+@@ -498 +526 @@
+-		*adc_value = bat_data->last_val;
++		*adc_value = READ_ONCE(bat_data->last_val);
+@@ -513,2 +541 @@
+-				bat_data->dev->desc->ibat_thresh_scaling_factor,
+-				false);
++				bcl_ibat_scale(bcl_perph), false);
+@@ -523 +550 @@
+-		bat_data->last_val = *adc_value;
++		WRITE_ONCE(bat_data->last_val, *adc_value);
+@@ -525 +552 @@
+-	pr_debug("ibat:%d mA ADC:0x%02x\n", bat_data->last_val, val);
++	pr_debug("ibat:%d mA ADC:0x%02x\n", *adc_value, val);
+@@ -527,6 +554 @@
+-		 bat_data->last_val, val);
+-
+-	if (!bcl_perph->enable_bpm)
+-		return ret;
+-
+-	ret = get_bpm_stats(bcl_perph, &bcl_perph->bpm_stats);
++		 *adc_value, val);
+@@ -551 +573 @@
+-	if (bcl_perph->desc->one_byte_reg)
++	if (bcl_single_byte(bcl_perph))
+@@ -561 +583 @@
+-	if ((bcl_perph->desc->one_byte_reg &&
++	if ((bcl_single_byte(bcl_perph) &&
+@@ -563 +585 @@
+-		(!(bcl_perph->desc->one_byte_reg) &&
++		(!(bcl_single_byte(bcl_perph)) &&
+@@ -565 +587 @@
+-		*adc_value = bat_data->last_val;
++		*adc_value = READ_ONCE(bat_data->last_val);
+@@ -567 +589 @@
+-		if (bcl_perph->desc->one_byte_reg)
++		if (bcl_single_byte(bcl_perph))
+@@ -575 +597 @@
+-		bat_data->last_val = *adc_value;
++		WRITE_ONCE(bat_data->last_val, *adc_value);
+@@ -577 +599 @@
+-	pr_debug("vbat:%d mv\n", bat_data->last_val);
++	pr_debug("vbat:%d mv\n", *adc_value);
+@@ -579 +601 @@
+-			bat_data->last_val, val);
++			*adc_value, val);
+@@ -601,0 +624,2 @@
++	if (addr_idx < 0 || addr_idx >= REG_MAX)
++		return -EINVAL;
+@@ -634 +658 @@
+-	return ret;
++	return notifier_from_errno(ret);
+@@ -654 +678,2 @@
+-		blocking_notifier_call_chain(&bcl_pmic5_notifier, trip_id, (void *)&temp);
++		ret = notifier_to_errno(blocking_notifier_call_chain(&bcl_pmic5_notifier,
++								    trip_id, &temp));
+@@ -675 +700 @@
+-	if (!bat_data->last_val)
++	if (!READ_ONCE(bat_data->last_val))
+@@ -684 +709,4 @@
+-static int bcl_set_lbat(struct thermal_zone_device *tz, int low, int high)
++/* state_trans_lock serializes trip requests, freeze and teardown.
++ * The thermal core may set the first trip before registration returns.
++ */
++static void bcl_sync_irq(struct bcl_peripheral_data *data)
+@@ -686,19 +714,2 @@
+-	uint32_t bcl_lvl = 0;
+-	struct bcl_peripheral_data *bat_data =
+-		(struct bcl_peripheral_data *)tz->devdata;
+-	struct bcl_device *bcl_perph = bat_data->dev;
+-
+-	mutex_lock(&bat_data->state_trans_lock);
+-
+-	bcl_lvl = bat_data->type - BCL_LVL0;
+-	if (bcl_lvl >= MAX_BCL_LVL_COUNT) {
+-		pr_err("Invalid sensor type level:%d\n", bat_data->type);
+-		mutex_unlock(&bat_data->state_trans_lock);
+-		return -EINVAL;
+-	}
+-
+-	if (high != BCL_TRIGGER_THRESHOLD &&
+-		bat_data->irq_num && bat_data->irq_enabled) {
+-		disable_irq_nosync(bat_data->irq_num);
+-		disable_irq_wake(bat_data->irq_num);
+-		bat_data->irq_enabled = false;
++	bool enable = data->want_irq && !data->frozen;
++	int irq = data->irq_num;
+@@ -706,19 +717,13 @@
+-		pr_debug("lbat[%d]: disable irq:%d low: %d high: %d\n",
+-				bat_data->type,
+-				bat_data->irq_num,
+-				low, high);
+-	} else if (high == BCL_TRIGGER_THRESHOLD &&
+-		bat_data->irq_num && !bat_data->irq_enabled) {
+-		bcl_update_clear_stats(&bcl_perph->stats[bcl_lvl]);
+-		enable_irq(bat_data->irq_num);
+-		enable_irq_wake(bat_data->irq_num);
+-		bat_data->irq_enabled = true;
+-		pr_debug("lbat[%d]: enable irq:%d low: %d high: %d\n",
+-				bat_data->type,
+-				bat_data->irq_num,
+-				low, high);
+-		BCL_IPC(bcl_perph,
+-		"Irq %d cleared for bcl type %s.Rearm irq.low: %d, high: %d, irq_count: %d\n",
+-				bat_data->irq_num,
+-				bcl_int_names[bat_data->type],
+-				low, high, bcl_perph->stats[bcl_lvl].counter);
++	if (!irq || data->irq_enabled == enable)
++		return;
++	if (enable) {
++		bcl_update_clear_stats(&data->dev->stats[data->type - BCL_LVL0]);
++		data->wake_enabled = !enable_irq_wake(irq);
++		if (!data->wake_enabled)
++			dev_warn_ratelimited(data->dev->dev, "cannot wake on irq %d\n", irq);
++		enable_irq(irq);
++	} else {
++		disable_irq_nosync(irq);
++		if (data->wake_enabled)
++			disable_irq_wake(irq);
++		data->wake_enabled = false;
+@@ -725,0 +731,3 @@
++	data->irq_enabled = enable;
++	BCL_IPC(data->dev, "IRQ %d %s enabled:%d\n", irq, bcl_int_names[data->type], enable);
++}
+@@ -727 +735,3 @@
+-	mutex_unlock(&bat_data->state_trans_lock);
++static int bcl_set_lbat(struct thermal_zone_device *tz, int low, int high)
++{
++	struct bcl_peripheral_data *data = thermal_zone_device_priv(tz);
+@@ -728,0 +739,4 @@
++	mutex_lock(&data->state_trans_lock);
++	data->want_irq = high == BCL_TRIGGER_THRESHOLD;
++	bcl_sync_irq(data);
++	mutex_unlock(&data->state_trans_lock);
+@@ -760 +774 @@
+-	bat_data->last_val = *adc_value;
++	WRITE_ONCE(bat_data->last_val, *adc_value);
+@@ -762 +776 @@
+-			val, bat_data->last_val);
++			val, *adc_value);
+@@ -770,6 +784 @@
+-			val, bat_data->last_val);
+-
+-	if (!bcl_perph->enable_bpm)
+-		return ret;
+-
+-	ret = get_bpm_stats(bcl_perph, &bcl_perph->bpm_stats);
++			val, *adc_value);
+@@ -791 +800,2 @@
+-	if (ret)
++	if (ret) {
++		bcl_write_register(bcl_dev, BPM_EN_OFFSET, BPM_CLR);
+@@ -792,0 +803 @@
++	}
+@@ -801,0 +813 @@
++			bcl_dev->desc->revision_scaling ? BCL_IBAT_COTTID_SCALING :
+@@ -815,0 +828 @@
++			bcl_dev->desc->revision_scaling ? BCL_IBAT_COTTID_SCALING :
+@@ -831,0 +845,20 @@
++static void bcl_track(struct bcl_device *bcl, unsigned int status)
++{
++	struct power_supply *battery;
++	union power_supply_propval val;
++	int mv = 0, ua = 0;
++	int level = fls(status & (BCL_IRQ_L0 | BCL_IRQ_L1 | BCL_IRQ_L2)) - 1;
++
++	if (!bcl->support_track || !trace_bcl_stat_enabled())
++		return;
++	battery = power_supply_get_by_name("battery");
++	if (battery) {
++		if (!power_supply_get_property(battery, POWER_SUPPLY_PROP_VOLTAGE_NOW, &val))
++			mv = val.intval / 1000;
++		if (!power_supply_get_property(battery, POWER_SUPPLY_PROP_CURRENT_NOW, &val))
++			ua = val.intval;
++		power_supply_put(battery);
++	}
++	trace_bcl_stat(ktime_get_real_seconds(), bcl->id, level, mv, ua);
++}
++
+@@ -835,0 +869 @@
++	struct bcl_bpm_stats bpm = {};
+@@ -846 +880,3 @@
+-	bcl_read_register(bcl_perph, BCL_IRQ_STATUS, &irq_status);
++	if (bcl_read_register(bcl_perph, BCL_IRQ_STATUS, &irq_status))
++		return IRQ_HANDLED;
++	bcl_track(bcl_perph, irq_status);
+@@ -872 +908,2 @@
+-		if (bcl_perph->enable_bpm) {
++		if (READ_ONCE(bcl_perph->enable_bpm)) {
++			ret = get_bpm_stats(bcl_perph, &bpm);
+@@ -875,4 +912,4 @@
+-				bcl_perph->bpm_stats.lvl0_cnt, bcl_perph->bpm_stats.lvl1_cnt,
+-				bcl_perph->bpm_stats.lvl2_cnt,
+-				bcl_perph->bpm_stats.max_ibat, bcl_perph->bpm_stats.sync_vbat,
+-				bcl_perph->bpm_stats.min_vbat, bcl_perph->bpm_stats.sync_ibat, ret);
++				bpm.lvl0_cnt, bpm.lvl1_cnt,
++				bpm.lvl2_cnt,
++				bpm.max_ibat, bpm.sync_vbat,
++				bpm.min_vbat, bpm.sync_ibat, ret);
+@@ -880,0 +918 @@
++		mutex_lock(&perph_data->state_trans_lock);
+@@ -888,0 +927 @@
++		mutex_unlock(&perph_data->state_trans_lock);
+@@ -891,2 +930,2 @@
+-		if (bcl_perph->enable_bpm)
+-			ret = get_bpm_stats(bcl_perph, &bcl_perph->bpm_stats);
++		if (READ_ONCE(bcl_perph->enable_bpm))
++			get_bpm_stats(bcl_perph, &bpm);
+@@ -989,3 +1028 @@
+-static void bcl_fetch_trip(struct platform_device *pdev, enum bcl_dev_type type,
+-		struct bcl_peripheral_data *data,
+-		irqreturn_t (*handle)(int, void *))
++static void bcl_disarm(void *arg)
+@@ -993,2 +1030 @@
+-	int ret = 0, irq_num = 0;
+-	char *int_name = bcl_int_names[type];
++	struct bcl_peripheral_data *data = arg;
+@@ -996,0 +1033,2 @@
++	data->frozen = true;
++	bcl_sync_irq(data);
+@@ -998,20 +1035,0 @@
+-	data->irq_enabled = false;
+-	irq_num = platform_get_irq_byname(pdev, int_name);
+-	if (irq_num > 0 && handle) {
+-		ret = devm_request_threaded_irq(&pdev->dev,
+-				irq_num, NULL, handle,
+-				IRQF_TRIGGER_RISING | IRQF_ONESHOT,
+-				int_name, data);
+-		if (ret) {
+-			dev_err(&pdev->dev,
+-				"Error requesting trip irq. err:%d\n",
+-				ret);
+-			mutex_unlock(&data->state_trans_lock);
+-			return;
+-		}
+-		disable_irq_nosync(irq_num);
+-		data->irq_num = irq_num;
+-	} else if (irq_num > 0 && !handle) {
+-		disable_irq_nosync(irq_num);
+-		data->irq_num = irq_num;
+-	}
+@@ -1018,0 +1037 @@
++	/* devm frees and synchronizes the IRQ before the zone is removed. */
+@@ -1021,2 +1040,2 @@
+-static void bcl_vbat_init(struct platform_device *pdev,
+-		enum bcl_dev_type type, struct bcl_device *bcl_perph)
++static int bcl_register_zone(struct platform_device *pdev, struct bcl_device *bcl,
++			     enum bcl_dev_type type)
+@@ -1024,21 +1043,26 @@
+-	struct bcl_peripheral_data *vbat = &bcl_perph->param[type];
+-	unsigned int val = 0;
+-	int ret;
+-
+-	mutex_init(&vbat->state_trans_lock);
+-	vbat->dev = bcl_perph;
+-	vbat->irq_num = 0;
+-	vbat->irq_enabled = false;
+-	vbat->tz_dev = NULL;
+-
+-	if (bcl_perph->vph_dynamic_thresh)
+-		goto register_thermalzone;
+-
+-	/* If revision 4 or above && bcl support adc, then only enable vbat */
+-	if (bcl_perph->dig_major >= BCL_GEN3_MAJOR_REV) {
+-		if (!(bcl_perph->bcl_param_1 & BCL_PARAM_HAS_ADC))
+-			return;
+-	} else {
+-		ret = bcl_read_register(bcl_perph, BCL_VBAT_CONV_REQ, &val);
+-		if (ret || !val)
+-			return;
++	struct bcl_peripheral_data *data = &bcl->param[type];
++	struct thermal_zone_device *tz;
++	int irq = 0, ret;
++
++	mutex_init(&data->state_trans_lock);
++	data->type = type;
++	data->dev = bcl;
++	switch (type) {
++	case BCL_VBAT_LVL0:
++		data->ops = vbat_tzd_ops;
++		break;
++	case BCL_LVL0:
++	case BCL_LVL1:
++	case BCL_LVL2:
++		data->status_bit_idx = BIT(type - BCL_LVL0);
++		data->ops.get_temp = bcl_read_lbat;
++		data->ops.set_trips = bcl_set_lbat;
++		data->ops.get_trend = bcl_get_trend;
++		data->ops.change_mode = qti_tz_change_mode;
++		irq = platform_get_irq_byname(pdev, bcl_int_names[type]);
++		if (irq <= 0)
++			return irq ?: -EINVAL;
++		break;
++	default:
++		data->ops.get_temp = bcl_read_ibat;
++		data->ops.set_trips = bcl_set_ibat;
+@@ -1047,10 +1071,6 @@
+-register_thermalzone:
+-	vbat->ops = vbat_tzd_ops;
+-	vbat->tz_dev = devm_thermal_of_zone_register(&pdev->dev,
+-				type, vbat, &vbat->ops);
+-	if (IS_ERR(vbat->tz_dev)) {
+-		pr_debug("vbat[%s] register failed. err:%ld\n",
+-				bcl_int_names[type],
+-				PTR_ERR(vbat->tz_dev));
+-		vbat->tz_dev = NULL;
+-		return;
++	tz = devm_thermal_of_zone_register(&pdev->dev, type, data, &data->ops);
++	if (IS_ERR(tz)) {
++		/* The first PMIC has only the three level zones. */
++		if (!irq && PTR_ERR(tz) == -ENODEV)
++			return 0;
++		return dev_err_probe(&pdev->dev, PTR_ERR(tz), "zone %d\n", type);
+@@ -1057,0 +1078,3 @@
++	data->tz_dev = tz;
++	if (!irq)
++		return 0;
+@@ -1059,5 +1082,10 @@
+-	ret = thermal_zone_device_enable(vbat->tz_dev);
+-	if (ret) {
+-		thermal_zone_device_unregister(vbat->tz_dev);
+-		vbat->tz_dev = NULL;
+-	}
++	ret = devm_request_threaded_irq(&pdev->dev, irq, NULL, bcl_handle_irq,
++					IRQF_TRIGGER_RISING | IRQF_ONESHOT | IRQF_NO_AUTOEN,
++					bcl_int_names[type], data);
++	if (ret)
++		return ret;
++	mutex_lock(&data->state_trans_lock);
++	data->irq_num = irq;
++	bcl_sync_irq(data);
++	mutex_unlock(&data->state_trans_lock);
++	return devm_add_action_or_reset(&pdev->dev, bcl_disarm, data);
+@@ -1066,2 +1094 @@
+-static void bcl_probe_vbat(struct platform_device *pdev,
+-					struct bcl_device *bcl_perph)
++static int bcl_vbat_mv(struct bcl_device *bcl, int index, unsigned int raw)
+@@ -1069 +1096,4 @@
+-	bcl_vbat_init(pdev, BCL_VBAT_LVL0, bcl_perph);
++	if (!index)
++		return raw * BCL_VBAT_SCALING_UV / (bcl->no_bit_shift ? 1000 : 2000);
++	return min(bcl->desc->vcmp_thresh_base + raw * BCL_VBAT_INC_MV,
++		   bcl->desc->vcmp_thresh_max);
+@@ -1072,2 +1102 @@
+-static void bcl_ibat_init(struct platform_device *pdev,
+-			enum bcl_dev_type type, struct bcl_device *bcl_perph)
++static void bcl_unregister_vbat(void *data)
+@@ -1075 +1104,2 @@
+-	struct bcl_peripheral_data *ibat = &bcl_perph->param[type];
++	thermal_zone_device_unregister(data);
++}
+@@ -1077,15 +1107,26 @@
+-	mutex_init(&ibat->state_trans_lock);
+-	ibat->type = type;
+-	ibat->dev = bcl_perph;
+-	ibat->irq_num = 0;
+-	ibat->irq_enabled = false;
+-	ibat->ops.get_temp = bcl_read_ibat;
+-	ibat->ops.set_trips = bcl_set_ibat;
+-	ibat->tz_dev = devm_thermal_of_zone_register(&pdev->dev,
+-				type, ibat, &ibat->ops);
+-	if (IS_ERR(ibat->tz_dev)) {
+-		pr_debug("ibat:[%s] register failed. err:%ld\n",
+-				bcl_int_names[type],
+-				PTR_ERR(ibat->tz_dev));
+-		ibat->tz_dev = NULL;
+-		return;
++/* CN01 creates a read-only vbat zone even without a DT sensor reference.
++ * ACK owns a copy of the trips. Capture the three PMIC values at probe.
++ */
++static int bcl_register_vbat(struct bcl_device *bcl)
++{
++	static const struct thermal_zone_params params = {
++		.governor_name = "step_wise", .no_hwmon = true, .slope = 1,
++	};
++	static const struct thermal_zone_device_ops ops = {
++		.get_temp = bcl_read_vbat_tz,
++	};
++	struct bcl_peripheral_data *data = &bcl->param[BCL_VBAT_LVL0];
++	struct thermal_trip trips[REG_MAX] = {};
++	struct thermal_zone_device *tz;
++	unsigned int raw;
++	int i, ret;
++
++	mutex_init(&data->state_trans_lock);
++	data->dev = bcl;
++	data->type = BCL_VBAT_LVL0;
++	for (i = 0; i < REG_MAX; i++) {
++		ret = bcl_read_register(bcl, bcl->desc->vbat_regs[i], &raw);
++		if (ret)
++			return ret;
++		trips[i].type = THERMAL_TRIP_PASSIVE;
++		trips[i].temperature = bcl_vbat_mv(bcl, i, raw);
+@@ -1093 +1134,29 @@
+-	thermal_zone_device_update(ibat->tz_dev, THERMAL_DEVICE_UP);
++	tz = thermal_zone_device_register_with_trips("vbat", trips, REG_MAX, data,
++						     &ops, &params, 0, 0);
++	if (IS_ERR(tz))
++		return PTR_ERR(tz);
++	ret = devm_add_action_or_reset(bcl->dev, bcl_unregister_vbat, tz);
++	if (ret)
++		return ret;
++	data->tz_dev = tz;
++	return thermal_zone_device_enable(tz);
++}
++
++static int bcl_probe_vbat(struct platform_device *pdev, struct bcl_device *bcl)
++{
++	unsigned int val;
++	int ret;
++
++	if (!bcl->vph_dynamic_thresh) {
++		if (bcl->dig_major >= BCL_GEN3_MAJOR_REV) {
++			if (!(bcl->bcl_param_1 & BCL_PARAM_HAS_ADC))
++				return 0;
++		} else {
++			ret = bcl_read_register(bcl, BCL_VBAT_CONV_REQ, &val);
++			if (ret || !val)
++				return ret;
++		}
++	}
++	if (bcl->desc->revision_scaling && !bcl->vph_dynamic_thresh)
++		return bcl_register_vbat(bcl);
++	return bcl_register_zone(pdev, bcl, BCL_VBAT_LVL0);
+@@ -1135,2 +1204 @@
+-static void bcl_probe_ibat(struct platform_device *pdev,
+-					struct bcl_device *bcl_perph)
++static int bcl_probe_ibat(struct platform_device *pdev, struct bcl_device *bcl)
+@@ -1138,42 +1206,3 @@
+-	uint32_t bcl_config = 0;
+-
+-	bcl_get_ibat_config(pdev, &bcl_config);
+-
+-	if (bcl_config == 1) {
+-		bcl_ibat_init(pdev, BCL_2S_IBAT_LVL0, bcl_perph);
+-		bcl_ibat_init(pdev, BCL_2S_IBAT_LVL1, bcl_perph);
+-	} else {
+-		bcl_ibat_init(pdev, BCL_IBAT_LVL0, bcl_perph);
+-		bcl_ibat_init(pdev, BCL_IBAT_LVL1, bcl_perph);
+-	}
+-}
+-
+-static void bcl_lvl_init(struct platform_device *pdev,
+-	enum bcl_dev_type type, int sts_bit_idx, struct bcl_device *bcl_perph)
+-{
+-	struct bcl_peripheral_data *lbat = &bcl_perph->param[type];
+-
+-	mutex_init(&lbat->state_trans_lock);
+-	lbat->type = type;
+-	lbat->dev = bcl_perph;
+-	lbat->status_bit_idx = sts_bit_idx;
+-	bcl_fetch_trip(pdev, type, lbat, bcl_handle_irq);
+-	if (lbat->irq_num <= 0)
+-		return;
+-
+-	lbat->ops.get_temp = bcl_read_lbat;
+-	lbat->ops.set_trips = bcl_set_lbat;
+-	lbat->ops.get_trend = bcl_get_trend;
+-	lbat->ops.change_mode = qti_tz_change_mode;
+-
+-	lbat->tz_dev = devm_thermal_of_zone_register(&pdev->dev,
+-				type, lbat, &lbat->ops);
+-	if (IS_ERR(lbat->tz_dev)) {
+-		pr_debug("lbat:[%s] register failed. err:%ld\n",
+-				bcl_int_names[type],
+-				PTR_ERR(lbat->tz_dev));
+-		lbat->tz_dev = NULL;
+-		return;
+-	}
+-	thermal_zone_device_update(lbat->tz_dev, THERMAL_DEVICE_UP);
+-}
++	enum bcl_dev_type type;
++	uint32_t config = 0;
++	int ret;
+@@ -1181,6 +1210,8 @@
+-static void bcl_probe_lvls(struct platform_device *pdev,
+-					struct bcl_device *bcl_perph)
+-{
+-	bcl_lvl_init(pdev, BCL_LVL0, BCL_IRQ_L0, bcl_perph);
+-	bcl_lvl_init(pdev, BCL_LVL1, BCL_IRQ_L1, bcl_perph);
+-	bcl_lvl_init(pdev, BCL_LVL2, BCL_IRQ_L2, bcl_perph);
++	ret = bcl_get_ibat_config(pdev, &config);
++	if (ret)
++		return ret;
++	type = config == 1 ? BCL_2S_IBAT_LVL0 : BCL_IBAT_LVL0;
++	ret = bcl_register_zone(pdev, bcl, type);
++	if (ret)
++		return ret;
++	return bcl_register_zone(pdev, bcl, type + 1);
+@@ -1216,0 +1248,7 @@
++	if (bcl_perph->desc->revision_scaling) {
++		ret = bcl_read_register(bcl_perph, ANA_MAJOR_OFFSET, &val);
++		if (ret)
++			return ret;
++		bcl_perph->ana_major = val;
++	}
++
+@@ -1255,6 +1293 @@
+-static void bcl_configure_bcl_peripheral(struct bcl_device *bcl_perph)
+-{
+-	bcl_write_register(bcl_perph, BCL_MONITOR_EN, BIT(7));
+-}
+-
+-static void bcl_remove(struct platform_device *pdev)
++static void bcl_release(void *arg)
+@@ -1262,3 +1295 @@
+-	int i = 0;
+-	struct bcl_device *bcl_perph =
+-		(struct bcl_device *)dev_get_drvdata(&pdev->dev);
++	struct bcl_device *bcl = arg;
+@@ -1266,7 +1297,4 @@
+-	for (; i < BCL_TYPE_MAX; i++) {
+-		if (!bcl_perph->param[i].tz_dev)
+-			continue;
+-	}
+-
+-	if (!bcl_perph->desc->vbat_zone_enabled)
+-		bcl_pmic5_notifier_unregister(&bcl_perph->nb);
++	debugfs_remove_recursive(bcl->debug_dir);
++	if (bcl->ipc_log)
++		ipc_log_context_destroy(bcl->ipc_log);
++	ida_free(&bcl_ids, bcl->id);
+@@ -1277,3 +1305,4 @@
+-	struct bcl_device *bcl_perph = NULL;
+-	char bcl_name[MAX_BCL_NAME_LENGTH];
+-	int err = 0, ret = 0;
++	struct device *dev = &pdev->dev;
++	struct bcl_device *bcl;
++	char name[MAX_BCL_NAME_LENGTH];
++	int ret, i;
+@@ -1281,7 +1310,2 @@
+-	if (bcl_device_ct >= MAX_PERPH_COUNT) {
+-		dev_err(&pdev->dev, "Max bcl peripheral supported already.\n");
+-		return -EINVAL;
+-	}
+-	bcl_devices[bcl_device_ct] = devm_kzalloc(&pdev->dev,
+-					sizeof(*bcl_devices[0]), GFP_KERNEL);
+-	if (!bcl_devices[bcl_device_ct])
++	bcl = devm_kzalloc(dev, sizeof(*bcl), GFP_KERNEL);
++	if (!bcl)
+@@ -1289,5 +1313,4 @@
+-	bcl_perph = bcl_devices[bcl_device_ct];
+-	mutex_init(&bcl_perph->stats_lock);
+-	bcl_perph->dev = &pdev->dev;
+-	bcl_perph->desc = of_device_get_match_data(&pdev->dev);
+-	if (!bcl_perph->desc)
++	mutex_init(&bcl->stats_lock);
++	bcl->dev = dev;
++	bcl->desc = of_device_get_match_data(dev);
++	if (!bcl->desc)
+@@ -1294,0 +1318,9 @@
++	bcl->regmap = dev_get_regmap(dev->parent, NULL);
++	if (!bcl->regmap)
++		return -EPROBE_DEFER;
++	ret = bcl_get_devicetree_data(pdev, bcl);
++	if (ret)
++		return ret;
++	ret = bcl_version_init_and_check(bcl);
++	if (ret)
++		return ret;
+@@ -1296,4 +1328,17 @@
+-	bcl_perph->regmap = dev_get_regmap(pdev->dev.parent, NULL);
+-	if (!bcl_perph->regmap) {
+-		dev_err(&pdev->dev, "Couldn't get parent's regmap\n");
+-		return -EINVAL;
++	bcl->id = ida_alloc_max(&bcl_ids, MAX_PERPH_COUNT - 1, GFP_KERNEL);
++	if (bcl->id < 0)
++		return bcl->id;
++	ret = devm_add_action_or_reset(dev, bcl_release, bcl);
++	if (ret)
++		return ret;
++	dev_set_drvdata(dev, bcl);
++	bcl->support_track = of_property_read_bool(dev->of_node, "bcl,support_track");
++	snprintf(name, sizeof(name), "bcl_0x%04x_%d", bcl->fg_bcl_addr, bcl->id);
++	bcl->ipc_log = ipc_log_context_create(IPC_LOGPAGES, name, 0);
++	if (!bcl->ipc_log)
++		dev_warn(dev, "no IPC context for %s\n", name);
++
++	if (bcl->bcl_monitor_type != BCL_MON_IBAT_ONLY) {
++		ret = bcl_probe_vbat(pdev, bcl);
++		if (ret)
++			return ret;
+@@ -1301,27 +1346,13 @@
+-
+-	bcl_device_ct++;
+-	err = bcl_get_devicetree_data(pdev, bcl_perph);
+-	if (err) {
+-		bcl_device_ct--;
+-		return err;
+-	}
+-	err = bcl_version_init_and_check(bcl_perph);
+-	if (err) {
+-		bcl_device_ct--;
+-		return err;
+-	}
+-
+-	switch (bcl_perph->bcl_monitor_type) {
+-	case BCL_MON_DEFAULT:
+-		bcl_probe_vbat(pdev, bcl_perph);
+-		bcl_probe_ibat(pdev, bcl_perph);
+-		break;
+-	case BCL_MON_VBAT_ONLY:
+-		bcl_probe_vbat(pdev, bcl_perph);
+-		break;
+-	case BCL_MON_IBAT_ONLY:
+-		bcl_probe_ibat(pdev, bcl_perph);
+-		break;
+-	default:
+-		bcl_device_ct--;
+-		return -EINVAL;
++	if (bcl->bcl_monitor_type != BCL_MON_VBAT_ONLY) {
++		ret = bcl_probe_ibat(pdev, bcl);
++		if (ret)
++			return ret;
++	}
++	if (!bcl->desc->vbat_zone_enabled) {
++		bcl->nb.notifier_call = bcl_config_vph_cb;
++		ret = blocking_notifier_chain_register(&bcl_pmic5_notifier, &bcl->nb);
++		if (ret)
++			return ret;
++		ret = devm_add_action_or_reset(dev, bcl_unregister_notifier, bcl);
++		if (ret)
++			return ret;
+@@ -1330,25 +1361,11 @@
+-	bcl_probe_lvls(pdev, bcl_perph);
+-	bcl_configure_bcl_peripheral(bcl_perph);
+-
+-	if (!bcl_perph->desc->vbat_zone_enabled) {
+-		bcl_pmic5_notifier_register(&bcl_perph->nb);
+-		bcl_perph->nb.notifier_call = bcl_config_vph_cb;
+-	}
+-
+-	ret = bcl_write_register(bcl_perph, BPM_EN_OFFSET, BIT(7));
+-	if (!ret)
+-		bcl_perph->enable_bpm = 1;
+-
+-	dev_set_drvdata(&pdev->dev, bcl_perph);
+-
+-	snprintf(bcl_name, sizeof(bcl_name), "bcl_0x%04x_%d",
+-					bcl_perph->fg_bcl_addr,
+-					bcl_device_ct - 1);
+-
+-	bcl_perph->ipc_log = ipc_log_context_create(IPC_LOGPAGES,
+-							bcl_name, 0);
+-	if (!bcl_perph->ipc_log)
+-		pr_err("%s: unable to create IPC Logging for %s\n",
+-					__func__, bcl_name);
+-	bcl_stats_init(bcl_name, bcl_perph, MAX_BCL_LVL_COUNT);
+-
++	for (i = BCL_LVL0; i <= BCL_LVL2; i++) {
++		ret = bcl_register_zone(pdev, bcl, i);
++		if (ret)
++			return ret;
++	}
++	ret = bcl_write_register(bcl, BCL_MONITOR_EN, BIT(7));
++	if (ret)
++		return ret;
++	if (!bcl_write_register(bcl, BPM_EN_OFFSET, BIT(7)))
++		WRITE_ONCE(bcl->enable_bpm, 1);
++	bcl_stats_init(bcl_root, name, bcl, MAX_BCL_LVL_COUNT);
+@@ -1360 +1377 @@
+-	struct bcl_device *bcl_perph = dev_get_drvdata(dev);
++	struct bcl_device *bcl = dev_get_drvdata(dev);
+@@ -1362 +1378,0 @@
+-	struct bcl_peripheral_data *bcl_data;
+@@ -1364,2 +1380,2 @@
+-	for (i = 0; i < ARRAY_SIZE(bcl_int_names); i++) {
+-		bcl_data = &bcl_perph->param[i];
++	for (i = BCL_LVL0; i <= BCL_LVL2; i++) {
++		struct bcl_peripheral_data *data = &bcl->param[i];
+@@ -1367,8 +1383,5 @@
+-		mutex_lock(&bcl_data->state_trans_lock);
+-		if (bcl_data->irq_num > 0 && bcl_data->irq_enabled) {
+-			disable_irq(bcl_data->irq_num);
+-			bcl_data->irq_enabled = false;
+-		}
+-		devm_free_irq(dev, bcl_data->irq_num, bcl_data);
+-		bcl_data->irq_freed = true;
+-		mutex_unlock(&bcl_data->state_trans_lock);
++		mutex_lock(&data->state_trans_lock);
++		data->frozen = true;
++		bcl_sync_irq(data);
++		mutex_unlock(&data->state_trans_lock);
++		synchronize_irq(data->irq_num);
+@@ -1381,3 +1394,2 @@
+-	struct bcl_device *bcl_perph = dev_get_drvdata(dev);
+-	struct bcl_peripheral_data *bcl_data;
+-	int ret = 0, i;
++	struct bcl_device *bcl = dev_get_drvdata(dev);
++	int i, ret;
+@@ -1385,19 +1397,5 @@
+-	for (i = 0; i < ARRAY_SIZE(bcl_int_names); i++) {
+-		bcl_data = &bcl_perph->param[i];
+-		mutex_lock(&bcl_data->state_trans_lock);
+-		if (bcl_data->irq_num > 0 && !bcl_data->irq_enabled) {
+-			ret = devm_request_threaded_irq(dev,
+-					bcl_data->irq_num, NULL, bcl_handle_irq,
+-					IRQF_TRIGGER_RISING | IRQF_ONESHOT,
+-					bcl_int_names[i], bcl_data);
+-			if (ret) {
+-				dev_err(dev,
+-					"Error requesting trip irq. err:%d\n",
+-					ret);
+-				mutex_unlock(&bcl_data->state_trans_lock);
+-				return -EINVAL;
+-			}
+-			disable_irq_nosync(bcl_data->irq_num);
+-			bcl_data->irq_freed = false;
+-		}
+-		mutex_unlock(&bcl_data->state_trans_lock);
++	ret = bcl_write_register(bcl, BCL_MONITOR_EN, BIT(7));
++	if (ret)
++		return ret;
++	for (i = 0; i < BCL_TYPE_MAX; i++) {
++		struct bcl_peripheral_data *data = &bcl->param[i];
+@@ -1405,2 +1403,9 @@
+-		if (bcl_data->tz_dev)
+-			thermal_zone_device_update(bcl_data->tz_dev, THERMAL_DEVICE_UP);
++		if (!data->tz_dev)
++			continue;
++		thermal_zone_device_update(data->tz_dev, THERMAL_DEVICE_UP);
++		if (data->irq_num) {
++			mutex_lock(&data->state_trans_lock);
++			data->frozen = false;
++			bcl_sync_irq(data);
++			mutex_unlock(&data->state_trans_lock);
++		}
+@@ -1408,2 +1412,0 @@
+-	bcl_configure_bcl_peripheral(bcl_perph);
+-
+@@ -1434,0 +1438 @@
++	.thaw = bcl_restore,
+@@ -1440,0 +1445 @@
++	.revision_scaling = true,
+@@ -1536 +1540,0 @@
+-	.remove = bcl_remove,
+@@ -1544 +1548,19 @@
+-module_platform_driver(bcl_driver);
++static int __init bcl_driver_init(void)
++{
++	int ret;
++
++	bcl_root = debugfs_create_dir("bcl_stats", NULL);
++	ret = platform_driver_register(&bcl_driver);
++	if (ret)
++		debugfs_remove_recursive(bcl_root);
++	return ret;
++}
++module_init(bcl_driver_init);
++
++static void __exit bcl_driver_exit(void)
++{
++	platform_driver_unregister(&bcl_driver);
++	debugfs_remove_recursive(bcl_root);
++}
++module_exit(bcl_driver_exit);
++MODULE_DESCRIPTION("Qualcomm PMIC battery current limiter and thermal sensors");
+diff --git a/qti_bcl_common.h b/qti_bcl_common.h
+--- a/qti_bcl_common.h
++++ b/qti_bcl_common.h
+@@ -75 +75,3 @@
+-	bool			irq_freed;
++	bool			want_irq;
++	bool			frozen;
++	bool			wake_enabled;
+@@ -91,0 +94,4 @@
++	struct dentry			*debug_dir;
++	int				id;
++	u8				ana_major;
++	bool				support_track;
+@@ -110 +116 @@
+-void bcl_stats_init(char *bcl_name, struct bcl_device *bcl_perph,
++void bcl_stats_init(struct dentry *root, char *bcl_name, struct bcl_device *bcl_perph,
+diff --git a/qti_bcl_stats.c b/qti_bcl_stats.c
+--- a/qti_bcl_stats.c
++++ b/qti_bcl_stats.c
+@@ -8,3 +7,0 @@
+-static struct dentry	*bcl_stats_parent;
+-static struct dentry	*bcl_dev_parent;
+-
+@@ -155 +152 @@
+-void bcl_stats_init(char *bcl_name, struct bcl_device *bcl_perph, uint32_t stats_len)
++void bcl_stats_init(struct dentry *root, char *bcl_name, struct bcl_device *bcl_perph, uint32_t stats_len)
+@@ -161,3 +158 @@
+-	bcl_stats_parent = debugfs_lookup("bcl_stats", NULL);
+-	if (bcl_stats_parent == NULL)
+-		bcl_stats_parent = debugfs_create_dir("bcl_stats", NULL);
++	struct dentry *bcl_dev_parent = debugfs_create_dir(bcl_name, root);
+@@ -165 +160 @@
+-	bcl_dev_parent = debugfs_create_dir(bcl_name, bcl_stats_parent);
++	bcl_perph->debug_dir = bcl_dev_parent;
+diff --git a/thermal_minidump.c b/thermal_minidump.c
+--- a/thermal_minidump.c
++++ b/thermal_minidump.c
+@@ -11 +10,0 @@
+-#include <trace/events/thermal.h>
+@@ -13,13 +12,16 @@
+-/**
+- * thermal_minidump_update_data - function to update thermal minidump data
+- *
+- * @md  :	The pointer of minidump data
+- * @type:	sensor type to stored
+- * @temp:	temperature to stored
+- *
+- * This function gives the ability for driver save temperature
+- * data into miniudmps
+- *
+- * Return:
+- *		zero on success.
+- *		Negative error number on failures.
++/* The SMEM provider publishes readiness with smp_store_release(). */
++extern bool md_init_done;
++
++static_assert(offsetof(struct minidump_data, temp) == 1000);
++static_assert(offsetof(struct minidump_data, md_count) == 1200);
++
++static int thermal_publish(struct minidump_data *md)
++{
++	if (!smp_load_acquire(&md_init_done) || !msm_minidump_enabled())
++		return -EAGAIN;
++
++	return msm_minidump_add_region(&md->md_entry);
++}
++
++/* The address and size never change. Removing another SMEM entry can
++ * renumber this one, so never reprogram the address by saved index.
+@@ -28 +30 @@
+-	char *type, int *temp)
++				 const char *type, int *temp)
+@@ -30 +31,0 @@
+-	int ret;
+@@ -31,0 +33 @@
++	int ret;
+@@ -32,0 +35,2 @@
++	if (!md || !type || !temp)
++		return -EINVAL;
+@@ -34,2 +38 @@
+-
+-	if (md->md_count == MD_NUM)
++	if (md->md_count >= MD_NUM)
+@@ -37,8 +40,9 @@
+-
+-	strscpy(md->type[md->md_count].sensor_type, type,
+-		THERMAL_NAME_LENGTH);
+-	md->temp[md->md_count] = *temp;
+-	md->md_count++;
+-
+-	ret = msm_minidump_update_region(md->region, &md->md_entry);
+-
++	strscpy(md->type[md->md_count].sensor_type, type, THERMAL_NAME_LENGTH);
++	md->temp[md->md_count++] = *temp;
++	if (md->region == -EAGAIN) {
++		md->region = thermal_publish(md);
++		if (md->region < 0 && md->region != -EAGAIN)
++			pr_warn("thermal minidump %s unavailable: %d\n",
++				md->md_entry.name, md->region);
++	}
++	ret = min(md->region, 0);
+@@ -46,4 +49,0 @@
+-
+-	if (ret < 0)
+-		pr_err("Failed to update data to minidump, ret:%d\n", ret);
+-
+@@ -75 +75,6 @@
+-	strscpy(md->md_entry.name, name, sizeof(md->md_entry.name));
++	if (!name || !*name || strscpy(md->md_entry.name, name,
++				      sizeof(md->md_entry.name)) < 0) {
++		kfree(md);
++		return NULL;
++	}
++	spin_lock_init(&md->update_md_lock);
+@@ -79,2 +84,3 @@
+-	md->region = msm_minidump_add_region(&md->md_entry);
+-	if (md->region < 0) {
++	md->region = thermal_publish(md);
++	if (md->region < 0 && md->region != -EAGAIN) {
++		pr_warn("thermal minidump %s unavailable: %d\n", name, md->region);
+@@ -82,3 +88 @@
+-		md = NULL;
+-		pr_err("Failed to add %s into minidump\n", name);
+-		goto exit;
++		return NULL;
+@@ -86,4 +89,0 @@
+-
+-	spin_lock_init(&md->update_md_lock);
+-
+-exit:
+@@ -105,3 +105,6 @@
+-	if (md) {
+-		msm_minidump_remove_region(&md->md_entry);
+-		kfree(md);
++	/* Callers must drain readers and writers before unregister. */
++	if (!md)
++		return;
++	if (md->region >= 0 && msm_minidump_remove_region(&md->md_entry)) {
++		pr_err("retaining live thermal minidump %s\n", md->md_entry.name);
++		return;
+@@ -108,0 +112 @@
++	kfree(md);
+diff --git a/include/linux/thermal_minidump.h b/include/linux/thermal_minidump.h
+--- a/include/linux/thermal_minidump.h
++++ b/include/linux/thermal_minidump.h
+@@ -23 +23 @@
+- * @type: The type of sensor, this data must be the second item
++ * @type: The type of sensor, this data must be the first item
+@@ -45 +45 @@
+-		char *type, int *temp);
++		const char *type, int *temp);
+@@ -50 +50 @@
+-		struct minidump_data *md, char *type, int *temp)
++		struct minidump_data *md, const char *type, int *temp)
+diff --git a/waffle_bcl_trace.h b/waffle_bcl_trace.h
+--- a/waffle_bcl_trace.h
++++ b/waffle_bcl_trace.h
+@@ -47 +47 @@
+-#define TRACE_INCLUDE_FILE trace
++#define TRACE_INCLUDE_FILE waffle_bcl_trace
