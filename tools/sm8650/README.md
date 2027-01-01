@@ -59,3 +59,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [一加 12 CPU 温控](../../docs/sm8650/waffle-cooling.md)用 `core_abi.py --waffle-cooling` 加入 thermal_pause、cpu_hotplug，含前批性能软依赖共 103 项。用 `check_cooling_cases.py` 单独模拟暂停并集、外部离线与退出。国行检查新增 pjd110-cooling.tsv。该批早期清单见提交 f63552c11。
 
 [温度传感器与限流](../../docs/sm8650/waffle-sensors.md)用 `core_abi.py --waffle-sensors` 加入 qcom_tsens、bcl_pmic5 和 thermal_minidump。已有 106 项报告时可以单独运行 `check_sensor_cases.py "$root" "$msm61"`、国行检查和 [pjd110_pending.py](../../docs/sm8650/pjd110-source-review.md)。当前 pjd110-early.tsv 对应 106 项报告。另输出 47 个待办模块的代表性 C 文件及 18 个后续加载模块的来源核查表。
+
+[国行实机与单 boot 兼容性](../../docs/sm8650/pjd110-boot.md)使用已有权限采集 `pjd110_live.sh` 的私有输出。为 `pjd110_inventory.py` 同时提供 `--baseline` 和 `--target-symvers` 可复查加载分支、实机选树、Build ID、厂商跨阶段依赖、系统 GKI 候选及联合 depmod。默认不访问设备。原始记录保留在仓库外。

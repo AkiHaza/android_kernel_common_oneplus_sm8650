@@ -221,3 +221,12 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 - 82 个 DDK 和 24 个隔离候选联合验证通过。5285 条导入 CRC 匹配，含 477 条跨模块，953 个模块导出和 1299 个不同内核引用通过保护检查。depmod 无诊断。新增 21 处 kCFI 调用核对，99 个 Python 测试及主机模拟通过。计入额外时钟和性能软依赖共 99 个文件，LZ4 -1 估算 14718049 字节。
 - 一次三模块独立 Kbuild，首次 BCL 缺模块描述。补充描述并隔离 BPM 采样后仅增量重编一个 BCL 对象，另两个模块哈希不变。空目录比对 24 项完整构建输入。正式 GKI 累计一次全编、十一次 Kleaf 模块增量。
 - **仍在 M1。** 下一步核对看门狗、共享内存和二阶段温控提供方。十项扩展核心 ABI 仍待评审，两个基底待统一。未连接手机、制作刷机包或使用子代理。签名、真实温控、硬件密钥和启动均待验证。
+
+## 2027-01-01 · 一加 12 实机基线与单 boot 交付约束
+
+[dac13766c](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/dac13766c87226116c53d32c013216d3bc391bf5) 增加[设备只读核对和单 boot 检查](sm8650/pjd110-boot.md)。**只替换 boot，保留其余分区。** 已连接的 PJD110 运行国行 16.0.10.501(CN01) 的 6.1.141 内核，4 KiB，SELinux Enforcing。DTB 2 / DTBO 5。boot、vendor_boot、dtbo 和两个 DLKM 整分区哈希相符，init_boot 与原厂不同。未重启、写设备、改变设置或装卸模块。原始记录只在本地。
+
+- [636 项原厂模块](sm8650/pjd110-boot.tsv)的 module_layout CRC 均与 6.18 不同。625 项常驻且 Build ID 匹配，包括全部 144 项早期硬依赖和 18 项源码待核模块。四域均使用 UAG。39 条 CPU 温控映射全部命中，实机另有一个同名 thermal-pause-1C 绑定。
+- [179 个厂商请求](sm8650/pjd110-cross-stage.tsv)在 vendor 索引外还引用 51 个早期模块和两个系统模块，共 326 对关系、758 条导入。首项 msm_sysstats 依赖 qcom_dma_heaps。实机确认 oplus_network_kernel_state_monitor 已绑定，同版原厂网络源码仍有 15 项待定位。
+- [54 个系统请求](sm8650/pjd110-system.tsv)对应 56 个 6.18 GKI 文件。3514 条 CRC 匹配，含 349 条跨模块引用。合并 106 个已有设备模块后共 162 项，depmod 无诊断，依赖集合保持不变。LZ4 -1 原始拼接压缩估算 17179528 字节。109 项 Python 测试通过。复用上批缓存，无新增编译或子代理。
+- **仍在 M1，早期同名 97/144，约 67.4%。** 下一步按实际依赖核对 mem_buf_dev、oplus_bsp_mm_osvelte、qcom_dma_heaps、msm_sysstats 和看门狗。尚需解决二阶段单一版本目录可见性、rmnet 重载、两个构建基底统一、十项 ABI 扩展、可信签名和硬件加密。未制作刷机包，未验证 6.18 启动。

@@ -10,7 +10,7 @@ pinctrl_pineapple 还声明 pre 软依赖 qcom_tlmm_vm_irqchip。国行 ramdisk 
 
 ## 早期扫描未匹配的 18 项
 
-[逐项清单](pjd110-source-review.tsv)沿用最初 EX01 表中 unresolved 的范围，再核对 636 个国行原厂模块。18 项均在 vendor_dlkm 的加载清单中，14 项也在恢复清单中，没有一项属于普通启动的 144 项硬依赖。未找到其他原厂模块直接导入这 18 项的导出符号。用户空间访问、动态查找、恢复模式依赖和实际加载结果仍需核查。
+[逐项清单](pjd110-source-review.tsv)沿用最初 EX01 表中 unresolved 的范围，再核对 636 个国行原厂模块。18 项均在 vendor_dlkm 的加载清单中，14 项也在恢复清单中，没有一项属于普通启动的 144 项硬依赖。未找到其他原厂模块直接导入这 18 项的导出符号。[实机采样](pjd110-boot.md)显示 18 项全部常驻，oplus_network_kernel_state_monitor 和 ubwcp 可见绑定。用户空间访问、动态查找、恢复模式依赖与功能仍需核查。
 
 | 项目 | 可复查的出处与版本 | 国行证据与限制 |
 |---|---|---|
