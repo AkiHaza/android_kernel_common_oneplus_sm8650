@@ -14,6 +14,8 @@ from tempfile import TemporaryDirectory
 from check_callbacks import call_words
 from minidump_probe import SOC, probe as probe_md
 from sched_probe import profile as sched_profile
+from storage_providers import UFS_DEPS, probe as probe_providers
+from storage_topology import topology
 from ufs_probe import (CORE, HOST, EXT, check_types, compile_core, kcfi, prepare, profile)
 from verify_gunyah import require, run
 from walt_probe import WALT, cached_flags, check_inputs, compile_flags, compile_module
@@ -21,7 +23,6 @@ from workspace import HERE
 
 
 IOCTL = "ufshcd_set_variant_ioctl"
-UNBUILT = {"register_device_proc", "register_device_proc_for_ufsplus", "qcom_clk_set_flags"}
 TME = SOC / "tmecom"
 BRIDGE = {"qtee_shmbridge_" + name for name in
           ("allocate_shm", "free_shm", "flush_shm_buf", "inv_shm_buf")}
@@ -46,6 +47,10 @@ def stage(tmp, args):
         ("0x1da5000", "0x2000"), ("0x1da4000", "0x10")] and
         'reg-names = "ufs_mem", "ufs_ice", "ufs_ice_hwkm", "mcq_sqd", "mcq_vs";' in block and
         "qcom,broken-ahit-wa;" in block, "review Pineapple windows or AHIT policy")
+    for name in ("ufshid.h", "ufstw.h"):
+        text = (tmp / HOST / "vendor" / name).read_text()
+        require("block/blk.h" not in text and "<linux/blkdev.h>" in text,
+                f"unexpected block header dependency: {name}")
     ack_header = (args.root / "common/include/ufs/ufshcd.h").read_text()
     quirks = ack_header.split("enum ufshcd_android_quirks {", 1)[1].split("};", 1)[0]
     require(re.findall(r"<<\s*(\d+)", quirks) == ["30", "31"] and "BIT(" not in quirks,
@@ -141,7 +146,8 @@ def verify_edges(name, imports, exports):
                       "msm_minidump_add_region", "msm_minidump_remove_region",
                       "platform_device_msi_init_and_alloc_irqs", "ufshcd_mcq_poll_cqe_lock",
                       "crypto_qti_debug", "crypto_qti_disable", "ufshcd_pltfrm_remove",
-                      "blk_execute_rq", "tracepoint_probe_unregister", EXT, IOCTL} |
+                      "devm_of_icc_get", "icc_set_bw", "blk_execute_rq",
+                      "tracepoint_probe_unregister", EXT, IOCTL} | UFS_DEPS.keys() |
                      {"__tracepoint_android_vh_ufs_" + n for n in HOOKS},
                      {"ufs_send_cmd_handle", "ufs_compl_cmd_handle"}),
     }
@@ -215,6 +221,14 @@ def probe(args, tmp):
     _, _, boost = compile_module(diag, cache, tools, opts, "sched_walt", [diag / WALT / "boost.c"])
     require("sched_set_boost" in boost, "WALT boost IR export absent")
     providers["sched_set_boost"] = "sched_walt/boost"
+    power = tmp / "power"
+    probe_providers(power, args, tools, cache, providers)
+    topology(args, power)
+    if args.cases:
+        from storage_providers import cases
+        cases(power, args)
+    for sym, owner in UFS_DEPS.items():
+        require(providers.get(sym) == owner, f"wrong provider for {sym}")
     for name, files in modules.items():
         defined, imports, exports = compile_module(tmp, cache, tools, flags, name, files)
         require(not exports - defined and not exports & providers.keys(), f"bad exports for {name}")
@@ -225,10 +239,17 @@ def probe(args, tmp):
         missing = imports - providers.keys()
         print(f"{name}: {len(files)} sources, {len(exports)} IR exports, {len(imports)} imports, "
               f"{len(imports) - len(missing)} resolved, missing {sorted(missing)}", flush=True)
-        require(not missing or (name == "ufs_qcom" and missing <= UNBUILT | {EXT, IOCTL}),
+        require(not missing or (name == "ufs_qcom" and missing <= {EXT, IOCTL}),
                 f"unexpected imports {sorted(missing)}")
         providers.update(dict.fromkeys(exports, name))
         gaps |= missing
+    host_ir = run(tools / "llvm-dis", tmp / "ufs-qcom.bc", "-o", "-")
+    for symbol, owner in UFS_DEPS.items():
+        src = "common" if owner == "clk-qcom" else "device_info"
+        provider = run(tools / "llvm-dis", power / (src + ".bc"), "-o", "-")
+        key = kcfi(provider, symbol, "define")
+        require(kcfi(host_ir, symbol, "declare") == key, f"prototype mismatch: {symbol}")
+        print(f"Host IR -> {owner}: {symbol} = {key:#010x}")
     verify_types(tmp, tools, args.bin / "common/kernel_aarch64/vmlinux")
     if args.cases:
         from ufs_host_cases import check

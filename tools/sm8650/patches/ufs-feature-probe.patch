@@ -119,12 +119,14 @@ diff --git a/drivers/ufs/host/vendor/ufsfeature-trace.h b/drivers/ufs/host/vendo
 diff --git a/drivers/ufs/host/vendor/ufshid.h b/drivers/ufs/host/vendor/ufshid.h
 --- a/drivers/ufs/host/vendor/ufshid.h
 +++ b/drivers/ufs/host/vendor/ufshid.h
-@@ -158,2 +158,2 @@
+@@ -51 +50,0 @@
+-#include "../../../block/blk.h"
+@@ -158,2 +157,2 @@
 -	u32 ahit;			/* to restore ahit value */
 -	bool is_auto_enabled;
 +	bool ahit_held;
 +	bool manual_ahit_disable;
-@@ -178,0 +179 @@
+@@ -178,0 +178 @@
 +	bool manual_suspend_block;
 diff --git a/drivers/ufs/host/vendor/ufshid.c b/drivers/ufs/host/vendor/ufshid.c
 --- a/drivers/ufs/host/vendor/ufshid.c
@@ -381,3 +383,8 @@ diff --git a/drivers/ufs/host/vendor/ufshid.c b/drivers/ufs/host/vendor/ufshid.c
 +	if (ret)
 +		return ret;
 +	hid->manual_ahit_disable = !val;
+diff --git a/drivers/ufs/host/vendor/ufstw.h b/drivers/ufs/host/vendor/ufstw.h
+--- a/drivers/ufs/host/vendor/ufstw.h
++++ b/drivers/ufs/host/vendor/ufstw.h
+@@ -49 +48,0 @@
+-#include "../../../block/blk.h"

@@ -466,3 +466,255 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+# Extra local inputs are materialized by storage_ddk.py from pinned trees.
+ddk_config(
+    name = "pineapple_storage_config",
+    kernel_build = _GKI,
+    kconfigs = ["Kconfig.storage"],
+    defconfig = "storage_defconfig",
+    deps = [":pineapple_ufs_config"],
+)
+
+ddk_headers(
+    name = "storage_board_headers",
+    hdrs = [
+        "include/soc/qcom/of_common.h",
+        "storage/include/soc/oplus/boot/oplus_midplat.h",
+        "storage/include/soc/oplus/boot/oplus_project.h",
+        "storage/include/soc/oplus/boot/oplus_project_data_ocdt.h",
+        "storage/oplus/device_info.h",
+        "storage/oplus/device_info_storage.h",
+    ],
+    includes = ["include"],
+    linux_includes = ["storage/include"],
+)
+
+ddk_headers(
+    name = "storage_power_headers",
+    hdrs = [
+        "ack/drivers/interconnect/internal.h",
+        "ack/drivers/regulator/internal.h",
+        "include/linux/mailbox/qmp.h",
+        "include/linux/regulator/debug-regulator.h",
+        "include/linux/regulator/proxy-consumer.h",
+        "include/soc/qcom/crm.h",
+        "storage/drivers/clk/qcom/gdsc-debug.h",
+        "storage/drivers/clk/qcom/trace-gdsc.h",
+        "storage/drivers/interconnect/qcom/icc-debug.h",
+        "storage/drivers/interconnect/qcom/icc-rpmh.h",
+        "storage/drivers/interconnect/qcom/qnoc-qos.h",
+        "storage/include/soc/qcom/cmd-db.h",
+    ],
+    includes = ["ack", "include"],
+    linux_includes = ["storage/include"],
+)
+
+ddk_headers(
+    name = "storage_ice_headers",
+    hdrs = [
+        "include/linux/mailbox/qmp.h",
+        "storage/drivers/soc/qcom/crypto-qti-ice-regs.h",
+        "storage/drivers/soc/qcom/crypto-qti-platform.h",
+        "storage/drivers/soc/qcom/hwkm_serialize.h",
+        "storage/drivers/soc/qcom/hwkmregs.h",
+        "storage/drivers/soc/qcom/tmecom/tme_hwkm_master_intf.h",
+        "storage/drivers/soc/qcom/tmecom/tmecom.h",
+        "storage/include/linux/crypto-qti-common.h",
+        "storage/include/linux/hwkm.h",
+        "storage/include/linux/tme_hwkm_master.h",
+        "storage/include/linux/tme_hwkm_master_defs.h",
+        "storage/include/linux/tmelog.h",
+    ],
+    includes = ["include"],
+    linux_includes = ["storage/include"],
+)
+
+ddk_headers(
+    name = "storage_ufs_headers",
+    hdrs = [
+        "storage/drivers/ufs/host/ufs-qcom.h",
+        "storage/drivers/ufs/host/vendor/ufsfeature.h",
+        "storage/drivers/ufs/host/vendor/ufshid.h",
+        "storage/drivers/ufs/host/vendor/ufstw.h",
+        "storage/include/ufs/ufshcd-crypto-qti.h",
+        "storage/include/ufs/ufshcd-crypto.h",
+    ],
+    linux_includes = ["storage/include"],
+)
+
+ddk_module(
+    name = "oplusboot",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/oplus/oplusboot.c"],
+    out = "oplusboot.ko",
+)
+
+ddk_module(
+    name = "buildvariant",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/oplus/buildvariant.c"],
+    out = "buildvariant.ko",
+)
+
+ddk_module(
+    name = "cdt_integrity",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/oplus/cdt_integrity.c"],
+    out = "cdt_integrity.ko",
+)
+
+ddk_module(
+    name = "oplus_bsp_boot_projectinfo",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/oplus/oplus_project.c"],
+    local_defines = [
+        'OPLUS_VND_BUILD_PLATFORM="SM8650"',
+        'OPLUS_VND_BUILD_CHIPSET_COMPANY="QCOM"',
+    ],
+    deps = [":storage_board_headers", ":oplusboot", ":buildvariant", ":cdt_integrity", ":smem", ":smem_headers"],
+    out = "oplus_bsp_boot_projectinfo.ko",
+)
+
+ddk_module(
+    name = "device_info",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/oplus/device_info.c"],
+    deps = [":storage_board_headers", ":oplus_bsp_boot_projectinfo"],
+    out = "device_info.ko",
+)
+
+ddk_module(
+    name = "cmd-db",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/soc/qcom/cmd-db.c"],
+    deps = [":storage_power_headers"],
+    out = "cmd-db.ko",
+)
+
+ddk_module(
+    name = "debug-regulator",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/regulator/debug-regulator.c"],
+    deps = [":storage_power_headers"],
+    out = "debug-regulator.ko",
+)
+
+ddk_module(
+    name = "proxy-consumer",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/regulator/proxy-consumer.c"],
+    deps = [":storage_power_headers"],
+    out = "proxy-consumer.ko",
+)
+
+ddk_module(
+    name = "gdsc-regulator",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/clk/qcom/gdsc-regulator.c"],
+    includes = ["storage/drivers/clk/qcom"],
+    deps = [":storage_power_headers", ":debug-regulator", ":proxy-consumer"],
+    out = "gdsc-regulator.ko",
+)
+
+ddk_module(
+    name = "icc-clk",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/interconnect/icc-clk.c"],
+    out = "icc-clk.ko",
+)
+
+ddk_module(
+    name = "qnoc-qos",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/interconnect/qcom/qnoc-qos.c"],
+    deps = [":storage_power_headers"],
+    out = "qnoc-qos.ko",
+)
+
+ddk_module(
+    name = "icc-debug",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/interconnect/qcom/icc-debug.c"],
+    deps = [":storage_power_headers"],
+    out = "icc-debug.ko",
+)
+
+ddk_module(
+    name = "tmecom-intf",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = [
+        "storage/drivers/soc/qcom/tmecom/tmecom.c",
+        "storage/drivers/soc/qcom/tmecom/tme_hwkm_master.c",
+        "storage/drivers/soc/qcom/tmecom/tmelog.c",
+    ],
+    deps = [":storage_ice_headers"],
+    out = "tmecom-intf.ko",
+)
+
+ddk_module(
+    name = "hwkm",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/soc/qcom/hwkm.c"],
+    deps = [":storage_ice_headers", ":tmecom-intf"],
+    out = "hwkm.ko",
+)
+
+ddk_module(
+    name = "crypto-qti",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = [
+        "storage/drivers/soc/qcom/crypto-qti-common.c",
+        "storage/drivers/soc/qcom/crypto-qti-hwkm.c",
+    ],
+    deps = [":storage_ice_headers", ":qcom-scm", ":firmware_headers", ":hwkm"],
+    out = "crypto-qti.ko",
+)
+
+ddk_module(
+    name = "ufshcd-crypto-qti",
+    kernel_build = _GKI,
+    config = ":pineapple_storage_config",
+    srcs = ["storage/drivers/ufs/host/ufshcd-crypto-qti.c"],
+    deps = [":storage_ice_headers", ":storage_ufs_headers", ":crypto-qti"],
+    out = "ufshcd-crypto-qti.ko",
+)
+
+filegroup(
+    name = "pineapple_storage",
+    srcs = [
+        ":pineapple_early",
+        ":oplusboot",
+        ":buildvariant",
+        ":cdt_integrity",
+        ":oplus_bsp_boot_projectinfo",
+        ":device_info",
+        ":cmd-db",
+        ":debug-regulator",
+        ":proxy-consumer",
+        ":gdsc-regulator",
+        ":icc-clk",
+        ":qnoc-qos",
+        ":icc-debug",
+        ":tmecom-intf",
+        ":hwkm",
+        ":crypto-qti",
+        ":ufshcd-crypto-qti",
+    ],
+    visibility = ["//visibility:public"],
+)

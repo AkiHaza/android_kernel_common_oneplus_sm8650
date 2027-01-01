@@ -1,0 +1,451 @@
+diff --git a/drivers/clk/qcom/camcc-pineapple.c b/drivers/clk/qcom/camcc-pineapple.c
+--- a/drivers/clk/qcom/camcc-pineapple.c
++++ b/drivers/clk/qcom/camcc-pineapple.c
+@@ -4098 +4098 @@
+-	ret = qcom_cc_really_probe(pdev, &cam_cc_pineapple_desc, regmap);
++	ret = qcom_cc_really_probe(&pdev->dev, &cam_cc_pineapple_desc, regmap);
+diff --git a/drivers/clk/qcom/clk-alpha-pll.c b/drivers/clk/qcom/clk-alpha-pll.c
+--- a/drivers/clk/qcom/clk-alpha-pll.c
++++ b/drivers/clk/qcom/clk-alpha-pll.c
+@@ -3747 +3747 @@
+-unsigned long lucid_evo_calc_pll(struct clk_hw *hw, u32 l, u64 a)
++static unsigned long lucid_evo_calc_pll(struct clk_hw *hw, u32 l, u64 a)
+@@ -3765 +3765 @@
+-unsigned long lucid_evo_calc_pll_out(struct clk_hw *hw, u32 l, u64 a)
++static unsigned long lucid_evo_calc_pll_out(struct clk_hw *hw, u32 l, u64 a)
+diff --git a/drivers/clk/qcom/clk-rcg2.c b/drivers/clk/qcom/clk-rcg2.c
+--- a/drivers/clk/qcom/clk-rcg2.c
++++ b/drivers/clk/qcom/clk-rcg2.c
+@@ -2127 +2127 @@
+-int clk_rcg2_crmc_populate_freq_table(struct clk_rcg2 *rcg)
++static int clk_rcg2_crmc_populate_freq_table(struct clk_rcg2 *rcg)
+@@ -2266 +2266 @@
+-int clk_rcg2_crmc_prepare(struct clk_hw *hw)
++static int clk_rcg2_crmc_prepare(struct clk_hw *hw)
+@@ -2284 +2284 @@
+-void clk_rcg2_crmc_unprepare(struct clk_hw *hw)
++static void clk_rcg2_crmc_unprepare(struct clk_hw *hw)
+@@ -2296 +2296 @@
+-unsigned long clk_rcg2_crmc_hw_set_rate(struct clk_hw *hw,
++static unsigned long clk_rcg2_crmc_hw_set_rate(struct clk_hw *hw,
+@@ -2418 +2418 @@
+-int clk_rcg2_crmb_prepare(struct clk_hw *hw)
++static int clk_rcg2_crmb_prepare(struct clk_hw *hw)
+@@ -2437 +2437 @@
+-void clk_rcg2_crmb_unprepare(struct clk_hw *hw)
++static void clk_rcg2_crmb_unprepare(struct clk_hw *hw)
+@@ -2478 +2478 @@
+-unsigned long clk_rcg2_crmb_set_crmb_rate(struct clk_hw *hw,
++static unsigned long clk_rcg2_crmb_set_crmb_rate(struct clk_hw *hw,
+@@ -2511 +2511 @@
+-unsigned long clk_rcg2_crmb_set_crm_rate(struct clk_hw *hw,
++static unsigned long clk_rcg2_crmb_set_crm_rate(struct clk_hw *hw,
+diff --git a/drivers/clk/qcom/dispcc-pineapple.c b/drivers/clk/qcom/dispcc-pineapple.c
+--- a/drivers/clk/qcom/dispcc-pineapple.c
++++ b/drivers/clk/qcom/dispcc-pineapple.c
+@@ -1976 +1976 @@
+-	ret = qcom_cc_really_probe(pdev, &disp_cc_pineapple_desc, regmap);
++	ret = qcom_cc_really_probe(&pdev->dev, &disp_cc_pineapple_desc, regmap);
+diff --git a/drivers/clk/qcom/gcc-pineapple.c b/drivers/clk/qcom/gcc-pineapple.c
+--- a/drivers/clk/qcom/gcc-pineapple.c
++++ b/drivers/clk/qcom/gcc-pineapple.c
+@@ -4382 +4382 @@
+-	ret = qcom_cc_really_probe(pdev, &gcc_pineapple_desc, regmap);
++	ret = qcom_cc_really_probe(&pdev->dev, &gcc_pineapple_desc, regmap);
+diff --git a/drivers/clk/qcom/gpucc-pineapple.c b/drivers/clk/qcom/gpucc-pineapple.c
+--- a/drivers/clk/qcom/gpucc-pineapple.c
++++ b/drivers/clk/qcom/gpucc-pineapple.c
+@@ -665 +665 @@
+-	ret = qcom_cc_really_probe(pdev, &gpu_cc_pineapple_desc, regmap);
++	ret = qcom_cc_really_probe(&pdev->dev, &gpu_cc_pineapple_desc, regmap);
+diff --git a/drivers/clk/qcom/tcsrcc-pineapple.c b/drivers/clk/qcom/tcsrcc-pineapple.c
+--- a/drivers/clk/qcom/tcsrcc-pineapple.c
++++ b/drivers/clk/qcom/tcsrcc-pineapple.c
+@@ -169 +169 @@
+-	ret = qcom_cc_really_probe(pdev, &tcsr_cc_pineapple_desc, regmap);
++	ret = qcom_cc_really_probe(&pdev->dev, &tcsr_cc_pineapple_desc, regmap);
+diff --git a/drivers/clk/qcom/videocc-pineapple.c b/drivers/clk/qcom/videocc-pineapple.c
+--- a/drivers/clk/qcom/videocc-pineapple.c
++++ b/drivers/clk/qcom/videocc-pineapple.c
+@@ -659 +659 @@
+-	ret = qcom_cc_really_probe(pdev, &video_cc_pineapple_desc, regmap);
++	ret = qcom_cc_really_probe(&pdev->dev, &video_cc_pineapple_desc, regmap);
+diff --git a/drivers/interconnect/qcom/icc-debug.c b/drivers/interconnect/qcom/icc-debug.c
+--- a/drivers/interconnect/qcom/icc-debug.c
++++ b/drivers/interconnect/qcom/icc-debug.c
+@@ -12,0 +13 @@
++#include "icc-debug.h"
+@@ -159 +160 @@
+-	dentry_suspend = debugfs_create_file_unsafe("debug_suspend",
++	dentry_suspend = debugfs_create_file("debug_suspend",
+@@ -161,0 +163 @@
++	dput(dir);
+@@ -170,0 +173 @@
++	tracepoint_synchronize_unregister();
+diff --git a/drivers/interconnect/qcom/icc-rpmh.c b/drivers/interconnect/qcom/icc-rpmh.c
+--- a/drivers/interconnect/qcom/icc-rpmh.c
++++ b/drivers/interconnect/qcom/icc-rpmh.c
+@@ -182 +182 @@
+-int qcom_icc_get_bw(struct icc_node *node, u32 *avg, u32 *peak)
++static int qcom_icc_get_bw(struct icc_node *node, u32 *avg, u32 *peak)
+diff --git a/drivers/interconnect/qcom/pineapple.c b/drivers/interconnect/qcom/pineapple.c
+--- a/drivers/interconnect/qcom/pineapple.c
++++ b/drivers/interconnect/qcom/pineapple.c
+@@ -1015,0 +1016,22 @@
++	.num_links = 1,
++	.links = { SLAVE_SNOC_GEM_NOC_SF },
++};
++
++static struct qcom_icc_qosbox qnm_apss_noc_qos = {
++	.regs = icc_qnoc_qos_regs[ICC_QNOC_QOSGEN_TYPE_RPMH],
++	.num_ports = 1,
++	.offsets = { 0x1c000 },
++	.config = &(struct qos_config) {
++		.prio = 2,
++		.urg_fwd = 0,
++		.prio_fwd_disable = 1,
++	},
++};
++
++static struct qcom_icc_node qnm_apss_noc = {
++	.name = "qnm_apss_noc",
++	.id = MASTER_APSS_NOC,
++	.channels = 1,
++	.buswidth = 4,
++	.noc_ops = &qcom_qnoc4_ops,
++	.qosbox = &qnm_apss_noc_qos,
+@@ -3272,0 +3295 @@
++	[MASTER_APSS_NOC] = &qnm_apss_noc,
+diff --git a/drivers/regulator/debug-regulator.c b/drivers/regulator/debug-regulator.c
+--- a/drivers/regulator/debug-regulator.c
++++ b/drivers/regulator/debug-regulator.c
+@@ -712 +712 @@
+-	regulator_suspend_debugfs = debugfs_create_file_unsafe("debug_suspend",
++	regulator_suspend_debugfs = debugfs_create_file("debug_suspend",
+@@ -714,0 +715 @@
++	dput(dir);
+@@ -731,0 +733 @@
++	tracepoint_synchronize_unregister();
+diff --git a/drivers/soc/qcom/crm.c b/drivers/soc/qcom/crm.c
+--- a/drivers/soc/qcom/crm.c
++++ b/drivers/soc/qcom/crm.c
+@@ -500 +500 @@
+-int crm_channel_switch_complete(const struct crm_drv *drv, u32 ch)
++static int crm_channel_switch_complete(const struct crm_drv *drv, u32 ch)
+@@ -542 +542 @@
+-int crm_switch_channel(const struct crm_drv *drv, u32 ch)
++static int crm_switch_channel(const struct crm_drv *drv, u32 ch)
+diff --git a/drivers/soc/qcom/rpmh-rsc.c b/drivers/soc/qcom/rpmh-rsc.c
+--- a/drivers/soc/qcom/rpmh-rsc.c
++++ b/drivers/soc/qcom/rpmh-rsc.c
+@@ -1298 +1298 @@
+-int rpmh_rsc_is_tcs_completed(struct rsc_drv *drv, int ch)
++static int rpmh_rsc_is_tcs_completed(struct rsc_drv *drv, int ch)
+diff --git a/oplus/device_info.c b/oplus/device_info.c
+--- a/oplus/device_info.c
++++ b/oplus/device_info.c
+@@ -6,0 +7 @@
++#include <linux/unaligned.h>
+@@ -10 +11 @@
+-#include <soc/oplus/system/oplus_project.h>
++#include <soc/oplus/boot/oplus_project.h>
+@@ -16 +16,0 @@
+-#include "../../../../fs/proc/internal.h"
+@@ -60 +60,8 @@
+-static struct proc_dir_entry *g_parent = NULL;
++/* The module owns /proc/devinfo. Other drivers register entries even
++ * before the board device probes. Only remove board entries on unbind.
++ */
++static struct proc_dir_entry *g_parent;
++struct devinfo_board_entry {
++	struct list_head list;
++	struct proc_dir_entry *entry;
++};
+@@ -67,0 +75 @@
++	struct list_head board_entries;
+@@ -76 +84,2 @@
+-static struct device_info *g_dev_info = NULL;
++static struct device_info *g_dev_info;
++static DEFINE_MUTEX(board_lock);
+@@ -132,24 +141,18 @@
+-bool
+-check_id_match(const char *label, const char *id_match, int id)
+-{
+-	struct o_hw_id *pos = NULL;
+-
+-	list_for_each_entry(pos, & (g_dev_info->dev_list), list)
+-{
+-		if (sizeof(label) != sizeof(pos->label)) {
+-			continue;
+-		}
+-		if (!strcasecmp(pos->label, label)) {
+-			if (id_match) {
+-				if (!strcasecmp(pos->match, id_match)) {
+-					return true;
+-				}
+-			} else {
+-				if (pos->id == id) {
+-					return true;
+-				}
+-			}
+-		}
+-}
+-
+-	return false;
++bool check_id_match(const char *label, const char *id_match, int id)
++{
++	struct o_hw_id *pos;
++	bool found = false;
++
++	mutex_lock(&board_lock);
++	if (label && g_dev_info) {
++		list_for_each_entry(pos, &g_dev_info->dev_list, list) {
++			if (!strcasecmp(pos->label, label) &&
++			    (id_match ? pos->match && !strcasecmp(pos->match, id_match) :
++			     pos->id == id)) {
++				found = true;
++				break;
++			}
++		}
++	}
++	mutex_unlock(&board_lock);
++	return found;
+@@ -183 +186 @@
+-	return single_open(file, devinfo_read_func, PDE_DATA(inode));
++	return single_open(file, devinfo_read_func, pde_data(inode));
+@@ -205,3 +208,3 @@
+-	static char temp_version[30] = {0};
+-
+-	if (!mmc) {
++	char temp_version[30] = {0};
++
++	if (!mmc || !mmc->card) {
+@@ -212 +215 @@
+-                        *(unsigned long long*)mmc->card->ext_csd.fwrev);
++                        get_unaligned((unsigned long long *)mmc->card->ext_csd.fwrev));
+@@ -220 +223 @@
+-	return single_open(file, devinfo_read_emmc_func, PDE_DATA(inode));
++	return single_open(file, devinfo_read_emmc_func, pde_data(inode));
+@@ -225 +228 @@
+-	return single_open(file, devinfo_read_emmcfw_func, PDE_DATA(inode));
++	return single_open(file, devinfo_read_emmcfw_func, pde_data(inode));
+@@ -241,0 +245,8 @@
++/* Both stock callers publish the two discovery flags once. Do not
++ * retain addresses in a controller module that can be unloaded.
++ */
++struct ufsplus_snapshot {
++	int hpb_status;
++	int tw_status;
++};
++
+@@ -244 +255 @@
+-	struct o_ufsplus_status *ufsplus_status  = (struct o_ufsplus_status *)s->private;
++	const struct ufsplus_snapshot *ufsplus_status = s->private;
+@@ -248,2 +259,2 @@
+-	seq_printf(s, "HPB status: %d\n", * (ufsplus_status->hpb_status));
+-	seq_printf(s, "TW status: %d\n", * (ufsplus_status->tw_status));
++	seq_printf(s, "HPB status: %d\n", ufsplus_status->hpb_status);
++	seq_printf(s, "TW status: %d\n", ufsplus_status->tw_status);
+@@ -255 +266 @@
+-	return single_open(file, devinfo_read_ufsplus_func, PDE_DATA(inode));
++	return single_open(file, devinfo_read_ufsplus_func, pde_data(inode));
+@@ -290 +301 @@
+-	return single_open(file, deviceid_read_func, PDE_DATA(inode));
++	return single_open(file, deviceid_read_func, pde_data(inode));
+@@ -309 +320,23 @@
+-int register_device_id(struct device_info *dev_info, const char *label, const char *id_match, int id)
++static int board_proc(struct device_info *board, const char *name,
++		      const struct proc_ops *ops, void *data)
++{
++	struct devinfo_board_entry *entry;
++
++	entry = devm_kzalloc(board->dev, sizeof(*entry), GFP_KERNEL);
++	if (!entry)
++		return -ENOMEM;
++	entry->entry = proc_create_data(name, S_IRUGO, g_parent, ops, data);
++	if (!entry->entry)
++		return -EINVAL;
++	list_add(&entry->list, &board->board_entries);
++	return 0;
++}
++
++static int board_info(struct device_info *board, const char *name,
++		      struct manufacture_info *info)
++{
++	strscpy(info->name, name, sizeof(info->name));
++	return board_proc(board, name, &device_node_fops, info);
++}
++
++static int register_device_id(struct device_info *dev_info, const char *label, const char *id_match, int id)
+@@ -313 +346 @@
+-	hw_id = (struct o_hw_id *) kzalloc(sizeof(*hw_id), GFP_KERNEL);
++	hw_id = devm_kzalloc(dev_info->dev, sizeof(*hw_id), GFP_KERNEL);
+@@ -322,7 +355,5 @@
+-	list_add(& (hw_id->list), & (dev_info->dev_list));
+-
+-	if (!proc_create_data(label, S_IRUGO, g_parent, &device_id_fops, hw_id)) {
+-		dev_msg("failed to create entry %s \n", label);
+-	}
+-
+-	return 0;
++	mutex_lock(&board_lock);
++	list_add(&hw_id->list, &dev_info->dev_list);
++	mutex_unlock(&board_lock);
++
++	return board_proc(dev_info, label, &device_id_fops, hw_id);
+@@ -339 +370 @@
+-	memcpy(info->name, name, strlen(name) > INFO_LEN-1?INFO_LEN-1:strlen(name));
++	strscpy(info->name, name, sizeof(info->name));
+@@ -353,2 +384,5 @@
+-	struct o_ufsplus_status *ufsplus_status;
+-	ufsplus_status = (struct o_ufsplus_status *)kzalloc(sizeof(*ufsplus_status), GFP_KERNEL);
++	struct ufsplus_snapshot *ufsplus_status;
++
++	if (!name || !hpb_status || !tw_status || !g_parent)
++		return -EINVAL;
++	ufsplus_status = kzalloc(sizeof(*ufsplus_status), GFP_KERNEL);
+@@ -359,2 +393,2 @@
+-	ufsplus_status->hpb_status = hpb_status;
+-	ufsplus_status->tw_status = tw_status;
++	ufsplus_status->hpb_status = READ_ONCE(*hpb_status);
++	ufsplus_status->tw_status = READ_ONCE(*tw_status);
+@@ -389,0 +424 @@
++	int ret;
+@@ -418 +453,7 @@
+-	return register_devinfo(name, info);
++	ret = register_devinfo(name, info);
++	if (ret) {
++		kfree(info->version);
++		kfree(info->manufacture);
++		kfree(info);
++	}
++	return ret;
+@@ -731 +772 @@
+-	info = (struct manufacture_info *) kzalloc(sizeof(*info), GFP_KERNEL);
++	info = devm_kzalloc(dev_info->dev, sizeof(*info), GFP_KERNEL);
+@@ -736 +777 @@
+-	return register_devinfo("audio_mainboard", info);
++	return board_info(dev_info, "audio_mainboard", info);
+@@ -1155,0 +1197,2 @@
++				if (j + 1 >= DDR_MR_SIZE_COUNT)
++					return 0;
+@@ -1159,0 +1203,2 @@
++				if (k + 1 >= DDR_INFO_LEN)
++					return 0;
+@@ -1420 +1465 @@
+-	info = (struct manufacture_info *) kzalloc(sizeof(*info), GFP_KERNEL);
++	info = devm_kzalloc(dev_info->dev, sizeof(*info), GFP_KERNEL);
+@@ -1435 +1480 @@
+-	return register_devinfo("ddr_type", info);
++	return board_info(dev_info, "ddr_type", info);
+@@ -1449 +1494 @@
+-	info = (struct manufacture_info *) kzalloc(sizeof(*info), GFP_KERNEL);
++	info = devm_kzalloc(dev_info->dev, sizeof(*info), GFP_KERNEL);
+@@ -1489 +1534 @@
+-	info->manufacture = (char *) kzalloc(32, GFP_KERNEL);
++	info->manufacture = devm_kzalloc(dev_info->dev, DDR_INFO_LEN, GFP_KERNEL);
+@@ -1491 +1535,0 @@
+-		kfree(info);
+@@ -1495,6 +1539,4 @@
+-	sprintf(ddr_manufacture, "%s|%s|%sG", ddr_manufacture, process_name, ddr_size);
+-	memcpy(info->manufacture, ddr_manufacture, strlen(ddr_manufacture) > 31?31:strlen(ddr_manufacture));
+-	pr_err("device_info.vendor_size= %s\n", ddr_manufacture);
+-
+-
+-	return register_devinfo("ddr", info);
++	scnprintf(info->manufacture, DDR_INFO_LEN, "%s|%s|%sG",
++		  ddr_manufacture, process_name, ddr_size);
++
++	return board_info(dev_info, "ddr", info);
+@@ -1509 +1551 @@
+-	dev_info = kzalloc(sizeof(struct device_info), GFP_KERNEL);
++	dev_info = devm_kzalloc(&pdev->dev, sizeof(*dev_info), GFP_KERNEL);
+@@ -1516 +1558,8 @@
+-
++	INIT_LIST_HEAD(&dev_info->board_entries);
++
++	mutex_lock(&board_lock);
++	if (g_dev_info) {
++		mutex_unlock(&board_lock);
++		return -EBUSY;
++	}
++	dev_info->dev = &pdev->dev;
+@@ -1518 +1567 @@
+-	g_dev_info->dev = &pdev->dev;
++	mutex_unlock(&board_lock);
+@@ -1550,8 +1599,10 @@
+-static int
+-devinfo_remove(struct platform_device *dev)
+-{
+-	if (g_parent) {
+-		remove_proc_entry("ufsplus_status", g_parent);
+-	}
+-	remove_proc_entry(DEVINFO_NAME, NULL);
+-	return 0;
++static void devinfo_remove(struct platform_device *dev)
++{
++	struct device_info *board = platform_get_drvdata(dev);
++	struct devinfo_board_entry *entry;
++
++	list_for_each_entry(entry, &board->board_entries, list)
++		proc_remove(entry->entry);
++	mutex_lock(&board_lock);
++	g_dev_info = NULL;
++	mutex_unlock(&board_lock);
+@@ -1576,0 +1628,2 @@
++	int ret;
++
+@@ -1583 +1636,6 @@
+-	return platform_driver_register(&devinfo_platform_driver);
++	ret = platform_driver_register(&devinfo_platform_driver);
++	if (ret) {
++		proc_remove(g_parent);
++		g_parent = NULL;
++	}
++	return ret;
+diff --git a/oplus/device_info_storage.h b/oplus/device_info_storage.h
+--- a/oplus/device_info_storage.h
++++ b/oplus/device_info_storage.h
+@@ -8 +8 @@
+-	if (!mmc) {
++	if (!mmc || !mmc->card) {
+diff --git a/oplus/oplus_project.c b/oplus/oplus_project.c
+--- a/oplus/oplus_project.c
++++ b/oplus/oplus_project.c
+@@ -17,0 +18,2 @@
++
++int rpmb_is_enable(void);
+@@ -122 +124 @@
+-    if (g_project) {
++    if (smp_load_acquire(&g_project)) {
+@@ -133,9 +135 @@
+-        pr_info("get smem size=%d, size of ocdt=%d\n", smem_size, sizeof(ProjectInfoOCDT));
+-        if (smem_size != sizeof(ProjectInfoOCDT)) {
+-            old_midplat_version = true;
+-            pr_info("get smem size=%d, size of ocdt=%d\n", smem_size, sizeof(ProjectInfoOCDT));
+-        }
+-
+-        g_project = (ProjectInfoOCDT *)smem_addr;
+-        if (g_project == ERR_PTR(-EPROBE_DEFER)) {
+-            g_project = NULL;
++        if (smem_size < offsetof(ProjectInfoOCDT, nDataMidPlat))
+@@ -143 +137,2 @@
+-        }
++        old_midplat_version = smem_size != sizeof(ProjectInfoOCDT);
++        smp_store_release(&g_project, (ProjectInfoOCDT *)smem_addr);
+@@ -380 +375,2 @@
+-    if (!old_midplat_version && (g_project->nDataMidPlat.nVersion != MIDPLAT_INFO_UNSUPPORTED)) {
++    if (g_project && (unsigned int)feature < OPLUS_FEAUTRE_MAX &&
++        !old_midplat_version && (g_project->nDataMidPlat.nVersion != MIDPLAT_INFO_UNSUPPORTED)) {
+@@ -441 +437 @@
+-    if (NULL == buf) {
++    if (!buf || len <= 0) {
+@@ -455 +451 @@
+-    if (NULL == buf) {
++    if (!buf || len <= 0) {
+@@ -604 +600 @@
+-#ifdef CONFIG_OPLUS_FEATURE_CDT
++#if IS_ENABLED(CONFIG_OPLUS_FEATURE_CDT)
+@@ -657 +653 @@
+-    remove_proc_entry("oplusVersion", NULL);
++    proc_remove(oplus_info);

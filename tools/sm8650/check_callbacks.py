@@ -67,6 +67,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("bazel_bin", type=Path)
+    parser.add_argument("--storage", action="store_true", help="also check pineapple_storage")
     args = parser.parse_args()
     tool = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-objdump"
     device = args.bazel_bin / "device/oneplus/sm8650"
@@ -90,6 +91,25 @@ def main():
     for function, handlers in sites.items():
         compare(tool, phy, "ufs_qcom_phy_" + function, qmp,
                 ["ufs_qcom_phy_qmp_v4_" + cb for cb in handlers])
+    if args.storage:
+        kernel = args.bazel_bin / "common/kernel_aarch64/vmlinux"
+        for name, site, fn in (
+                ("device_info", "platform_probe", "devinfo_probe"),
+                ("device_info", "platform_remove", "devinfo_remove"),
+                ("cmd-db", "platform_probe", "cmd_db_dev_probe"),
+                ("gdsc-regulator", "platform_probe", "gdsc_probe"),
+                ("tmecom-intf", "platform_probe", "tmecom_probe"),
+                ("tmecom-intf", "platform_remove", "tmecom_remove"),
+                ("tmecom-intf", "mbox_chan_received_data", "tmecom_receive_message"),
+                ("icc-debug", "__traceiter_suspend_resume", "icc_debug_suspend_trace_probe"),
+                ("debug-regulator", "__traceiter_suspend_resume", "regulator_debug_suspend_trace_probe")):
+            compare(tool, kernel, site, device / name / (name + ".ko"), [fn])
+        qti = device / "ufshcd-crypto-qti/ufshcd-crypto-qti.ko"
+        for site, fn, count in (("blk_crypto_get_keyslot", "keyslot_program", 1),
+                                ("blk_crypto_reprogram_all_keys", "keyslot_program", 1),
+                                ("__blk_crypto_evict_key", "keyslot_evict", 2),
+                                ("blk_crypto_derive_sw_secret", "derive_raw_secret", 1)):
+            compare(tool, kernel, site, qti, ["ufshcd_crypto_qti_" + fn] * count)
     print("Selected call-site type IDs only. Runtime dispatch and behavior are untested.")
 
 

@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config REGULATOR_DEBUG_CONTROL
+	tristate "Qualcomm regulator debug control"
+	depends on REGULATOR && DEBUG_FS
+
+config REGULATOR_PROXY_CONSUMER
+	tristate "Qualcomm boot regulator votes"
+	depends on REGULATOR
+
+config QCOM_GDSC_REGULATOR
+	tristate "Qualcomm GDSC regulator"
+	depends on COMMON_CLK_QCOM && REGULATOR
+
+config INTERCONNECT_QCOM_DEBUG
+	tristate "Qualcomm interconnect diagnostics"
+	depends on INTERCONNECT_QCOM
+
+config INTERCONNECT_QCOM_QOS
+	tristate "Qualcomm interconnect QoS"
+	depends on INTERCONNECT_QCOM
+
+config OPLUS_SYSTEM_KERNEL_QCOM
+	bool "Oplus Qualcomm project layout"
+	depends on ARCH_QCOM
+
+config OPLUS_FEATURE_OPLUSBOOT
+	tristate "Oplus boot parameters"
+
+config OPLUS_FEATURE_BUILDVARIANT
+	tristate "Oplus build variant"
+
+config OPLUS_FEATURE_CDT
+	tristate "Oplus CDT parameter"
+
+config OPLUS_FEATURE_OPROJECT
+	tristate "Oplus Qualcomm project information"
+	depends on OPLUS_SYSTEM_KERNEL_QCOM && QCOM_SMEM
+	depends on OPLUS_FEATURE_OPLUSBOOT && OPLUS_FEATURE_BUILDVARIANT && OPLUS_FEATURE_CDT
+
+config OPLUS_DEVICE_IFNO
+	tristate "Oplus board and storage information"
+	depends on OPLUS_FEATURE_OPROJECT && PROC_FS && OF
+
+config MSM_TMECOM_QMP
+	tristate "Qualcomm TME QMP transport"
+	depends on MAILBOX
+
+config QTI_HW_KEY_MANAGER
+	tristate "Qualcomm hardware key manager"
+	depends on MSM_TMECOM_QMP
+
+config SCSI_UFS_CRYPTO_QTI
+	tristate "Qualcomm UFS wrapped key profile"
+	depends on SCSI_UFS_CRYPTO && QTEE_SHM_BRIDGE
+
+config QTI_CRYPTO_COMMON
+	tristate "Qualcomm storage encryption"
+	depends on SCSI_UFS_CRYPTO_QTI && QTI_HW_KEY_MANAGER
+
+# Match the host layout used by ufshcd-crypto-qti.
+config UFSFEATURE
+	bool "Oplus UFS extensions"
+	depends on SCSI_UFSHCD
+config UFSTW
+	bool "UFS Turbo Write"
+	depends on UFSFEATURE
+config UFSTW_IGNORE_GUARANTEE_BIT
+	bool "Ignore the Turbo Write guarantee bit"
+	depends on UFSTW
+config UFSTW_BOOT_ENABLED
+	bool "Enable Turbo Write at boot"
+	depends on UFSTW
+config UFSTW_RESTORE_WB
+	bool
+	default y if UFSTW
+config UFSHID
+	bool "UFS host initiated defrag"
+	depends on UFSFEATURE
+config UFSHID_POC
+	bool "HID POC support"
+	depends on UFSHID
+config UFSHID_DEBUG
+	bool "HID diagnostics"
+	depends on UFSHID

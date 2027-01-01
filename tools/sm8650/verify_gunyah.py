@@ -138,7 +138,10 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--early", action="store_true", help="check pineapple_early")
     group.add_argument("--platform", action="store_true", help="check pineapple_platform")
+    group.add_argument("--storage", action="store_true", help="check pineapple_storage")
     args = parser.parse_args()
+    if args.storage:
+        args.early = True
     revisions = {name: rev for name, rev, _, _ in projects()}
     release = "6.18.70-android17-6-g" + revisions["common"][:12] + "-4k"
     scm = "g" + revisions["soc-repo"][:12] + "-op12"
@@ -187,6 +190,18 @@ def main():
         require({"android_rvh_probe_register", "__tracepoint_android_rvh_before_do_sched_yield",
                  "proc_dointvec_minmax", "register_sysctl_sz", "unregister_sysctl_table",
                  "usleep_range_state"} <= refs.keys(), "missing sched-penalty interfaces")
+    if args.storage:
+        from storage_ddk import SOURCES as storage
+        targets.update({name: ["storage/" + str(src) for src in paths] for name, paths in storage.items()})
+        conf = device / "pineapple_storage_config/out_dir/.config"
+        active = set(conf.read_text().splitlines())
+        inherited = {s for s in ufs if s.startswith("CONFIG_") and "=" in s}
+        requested = set((HERE / "ddk/storage_defconfig").read_text().splitlines())
+        expected = inherited | requested | {"CONFIG_INTERCONNECT_CLK=m", "CONFIG_UFSTW_RESTORE_WB=y"}
+        require(expected <= active, f"storage settings missing: {sorted(expected - active)}")
+        require(not any(row.startswith(("CONFIG_CFI_PERMISSIVE=", "CONFIG_QTI_HW_KEY_MANAGER_V1=",
+                                       "CONFIG_QTI_CRYPTO_TZ=", "CONFIG_REGULATOR_PROXY_CONSUMER_LEGACY="))
+                        for row in active), "unexpected storage configuration")
     providers = {}
     for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
         value, symbol, owner, *_ = row.split()
@@ -197,6 +212,21 @@ def main():
         path = device / target / (target + ".ko")
         modules[normalize(target)] = read_module(path, package, sources, release, scm, providers)
 
+    if args.storage:
+        from storage_providers import PROJECT
+        from ufs_host_probe import verify_edges
+        for name in ("tmecom_intf", "hwkm", "crypto_qti", "ufshcd_crypto_qti"):
+            exports = {s for s, (owner, _) in providers.items() if owner == name}
+            verify_edges(name, set(modules[name][0]), exports)
+        for name, symbols in {
+                PROJECT: {"qcom_smem_get", "cdt", "build_variant", "serial_no"},
+                "device_info": {"get_project", "get_Modem_Version", "get_Operator_Version"},
+                "gdsc_regulator": {"devm_regulator_debug_register", "devm_regulator_proxy_consumer_register",
+                                   "regulator_proxy_consumer_sync_state"},
+                "icc_debug": {"__tracepoint_suspend_resume"},
+                "debug_regulator": {"__tracepoint_suspend_resume"},
+        }.items():
+            require(symbols <= modules[name][0].keys(), f"missing storage dependency of {name}")
     graph = {}
     matched = external = exported = 0
     for name, (imports, deps, count, signer) in modules.items():
