@@ -1,0 +1,383 @@
+diff --git a/drivers/ufs/host/ufs-qcom.h b/drivers/ufs/host/ufs-qcom.h
+--- a/drivers/ufs/host/ufs-qcom.h
++++ b/drivers/ufs/host/ufs-qcom.h
+@@ -8,0 +9 @@
++#include <linux/msi.h>
+@@ -383,6 +383,0 @@
+-/*
+- * Some ufs devices may need more time to be in hibern8 before exiting.
+- * Enable this quirk to give it an additional 100us.
+- */
+-#define UFS_DEVICE_QUIRK_PA_HIBER8TIME          (1 << 15)
+-
+@@ -816,26 +810,0 @@
+-/**
+- * ufshcd_dme_rmw - get modify set a dme attribute
+- * @hba - per adapter instance
+- * @mask - mask to apply on read value
+- * @val - actual value to write
+- * @attr - dme attribute
+- */
+-static inline int ufshcd_dme_rmw(struct ufs_hba *hba, u32 mask,
+-				 u32 val, u32 attr)
+-{
+-	u32 cfg = 0;
+-	int err = 0;
+-
+-	err = ufshcd_dme_get(hba, UIC_ARG_MIB(attr), &cfg);
+-	if (err)
+-		goto out;
+-
+-	cfg &= ~mask;
+-	cfg |= (val & mask);
+-
+-	err = ufshcd_dme_set(hba, UIC_ARG_MIB(attr), cfg);
+-
+-out:
+-	return err;
+-}
+-
+@@ -940,11 +908,0 @@
+-static inline void ufs_qcom_msi_lock_descs(struct ufs_hba *hba)
+-{
+-	mutex_lock(&hba->dev->msi.data->mutex);
+-}
+-
+-static inline void ufs_qcom_msi_unlock_descs(struct ufs_hba *hba)
+-{
+-	hba->dev->msi.data->__iter_idx = MSI_MAX_INDEX;
+-	mutex_unlock(&hba->dev->msi.data->mutex);
+-}
+-
+diff --git a/drivers/ufs/host/vendor/ufsfeature.h b/drivers/ufs/host/vendor/ufsfeature.h
+--- a/drivers/ufs/host/vendor/ufsfeature.h
++++ b/drivers/ufs/host/vendor/ufsfeature.h
+@@ -43 +43 @@
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+@@ -170,6 +169,0 @@
+-/* mimic */
+-int ufsf_issue_tm_cmd(struct ufs_hba *hba, int lun_id, int task_id,
+-		      u8 tm_function, u8 *tm_response);
+-void ufsf_scsi_unblock_requests(struct ufs_hba *hba);
+-void ufsf_scsi_block_requests(struct ufs_hba *hba);
+-int ufsf_wait_for_doorbell_clr(struct ufs_hba *hba, u64 wait_timeout_us);
+@@ -177,3 +170,0 @@
+-int ufsf_get_bkops_status(struct ufs_hba *hba, u32 *status);
+-int ufsf_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
+-		    enum flag_idn idn, u8 index, u8 selector, bool *flag_res);
+diff --git a/drivers/ufs/host/vendor/ufsfeature.c b/drivers/ufs/host/vendor/ufsfeature.c
+--- a/drivers/ufs/host/vendor/ufsfeature.c
++++ b/drivers/ufs/host/vendor/ufsfeature.c
+@@ -143,5 +143,9 @@
+-
+-	ufshcd_query_attr(ufsf->hba, UPIU_QUERY_OPCODE_READ_ATTR,
+-			  QUERY_ATTR_IDN_SUP_VENDOR_OPTIONS, 0, 0, &status);
+-	INFO_MSG("UFS FEATURE SELECTOR Dev %d - D/D %d", status,
+-		 UFSFEATURE_SELECTOR);
++	int err;
++
++	err = ufshcd_query_attr(ufsf->hba, UPIU_QUERY_OPCODE_READ_ATTR,
++				QUERY_ATTR_IDN_SUP_VENDOR_OPTIONS, 0, 0, &status);
++	if (err)
++		WARN_MSG("vendor options query failed (%d)", err);
++	else
++		INFO_MSG("UFS FEATURE SELECTOR Dev %u - D/D %d", status,
++			 UFSFEATURE_SELECTOR);
+@@ -397,4 +401,4 @@
+-		err = copy_to_user(buffer, ioctl_data,
+-				   sizeof(struct ufs_ioctl_query_data));
+-		if (err)
+-			ERR_MSG("Failed copying back to user.");
++		if (copy_to_user(buffer, ioctl_data, sizeof(struct ufs_ioctl_query_data))) {
++			err = -EFAULT;
++			goto out_release_mem;
++		}
+@@ -405 +409 @@
+-			ERR_MSG("Fail: copy rsp_buffer to user space.");
++			err = -EFAULT;
+@@ -420,2 +424 @@
+-	unsigned int seg_len = be32_to_cpu(lrbp->ucd_rsp_ptr->header.dword_2) &
+-		MASK_RSP_UPIU_DATA_SEG_LEN;
++	u16 seg_len = be16_to_cpu(lrbp->ucd_rsp_ptr->header.data_segment_length);
+@@ -444,2 +447 @@
+-	data_seg_len = be32_to_cpu(lrbp->ucd_rsp_ptr->header.dword_2) &
+-				       MASK_RSP_UPIU_DATA_SEG_LEN;
++	data_seg_len = be16_to_cpu(lrbp->ucd_rsp_ptr->header.data_segment_length);
+diff --git a/drivers/ufs/host/vendor/ufsfeature-trace.h b/drivers/ufs/host/vendor/ufsfeature-trace.h
+--- a/drivers/ufs/host/vendor/ufsfeature-trace.h
++++ b/drivers/ufs/host/vendor/ufsfeature-trace.h
+@@ -85 +85 @@
+-		__assign_str(dev_name, dev_name);
++		__assign_str(dev_name);
+@@ -121 +121 @@
+-		__assign_str(dev_name, dev_name);
++		__assign_str(dev_name);
+@@ -138 +138 @@
+-#define TRACE_INCLUDE_PATH  ../../../drivers/ufs/host/vendor
++#define TRACE_INCLUDE_PATH .
+diff --git a/drivers/ufs/host/vendor/ufshid.h b/drivers/ufs/host/vendor/ufshid.h
+--- a/drivers/ufs/host/vendor/ufshid.h
++++ b/drivers/ufs/host/vendor/ufshid.h
+@@ -158,2 +158,2 @@
+-	u32 ahit;			/* to restore ahit value */
+-	bool is_auto_enabled;
++	bool ahit_held;
++	bool manual_ahit_disable;
+@@ -178,0 +179 @@
++	bool manual_suspend_block;
+diff --git a/drivers/ufs/host/vendor/ufshid.c b/drivers/ufs/host/vendor/ufshid.c
+--- a/drivers/ufs/host/vendor/ufshid.c
++++ b/drivers/ufs/host/vendor/ufshid.c
+@@ -42,0 +43 @@
++#include "ufsf-pause.h"
+@@ -78 +79,3 @@
+-	ufshcd_rpm_get_sync(hba);
++	ret = ufshcd_rpm_resume_and_get(hba);
++	if (ret)
++		return ret;
+@@ -100 +103,3 @@
+-	ufshcd_rpm_get_sync(hba);
++	ret = ufshcd_rpm_resume_and_get(hba);
++	if (ret)
++		return ret;
+@@ -333,2 +338 @@
+-static void ufshid_auto_hibern8_enable(struct ufshid_dev *hid,
+-				       unsigned int val)
++static int ufshid_set_ahit_block(struct ufshid_dev *hid, bool block)
+@@ -337,35 +341,13 @@
+-	unsigned long flags;
+-	u32 reg;
+-
+-	val = !!val;
+-
+-	/* Update auto hibern8 timer value if supported */
+-	if (!ufshcd_is_auto_hibern8_supported(hba))
+-		return;
+-
+-	ufshcd_rpm_get_sync(hba);
+-	ufshcd_hold(hba, false);
+-	ufsf_scsi_block_requests(hba);
+-	/* wait for all the outstanding requests to finish */
+-	ufsf_wait_for_doorbell_clr(hba, U64_MAX);
+-	spin_lock_irqsave(hba->host->host_lock, flags);
+-
+-	reg = ufshcd_readl(hba, REG_AUTO_HIBERNATE_IDLE_TIMER);
+-	INFO_MSG("ahit-reg 0x%X", reg);
+-
+-	if (val ^ (reg != 0)) {
+-		if (val) {
+-			hba->ahit = hid->ahit;
+-		} else {
+-			/*
+-			 * Store current ahit value.
+-			 * We don't know who set the ahit value to different
+-			 * from the initial value
+-			 */
+-			hid->ahit = reg;
+-			hba->ahit = 0;
+-		}
+-
+-		ufshcd_writel(hba, hba->ahit, REG_AUTO_HIBERNATE_IDLE_TIMER);
+-
+-		/* Make sure the timer gets applied before further operations */
++	int ret = 0;
++
++	if (!ufshcd_is_auto_hibern8_supported(hba) || hid->ahit_held == block)
++		return 0;
++
++	/* Caller owns an active WLUN reference. Keep sysfs updates in hba->ahit. */
++	ufshcd_hold(hba);
++	if (block) {
++		ret = ufsf_pause_command_processing(hba, USEC_PER_SEC);
++		if (ret)
++			goto out;
++		ufshcd_ahit_disable(hba);
++		ufshcd_writel(hba, 0, REG_AUTO_HIBERNATE_IDLE_TIMER);
+@@ -373,7 +355 @@
+-
+-		INFO_MSG("[Before] is_auto_enabled %d", hid->is_auto_enabled);
+-		hid->is_auto_enabled = val;
+-
+-		reg = ufshcd_readl(hba, REG_AUTO_HIBERNATE_IDLE_TIMER);
+-		INFO_MSG("[After] is_auto_enabled %d ahit-reg 0x%X",
+-			 hid->is_auto_enabled, reg);
++		ufsf_resume_command_processing(hba);
+@@ -381,6 +357,4 @@
+-		INFO_MSG("is_auto_enabled %d. so it does not changed",
+-			 hid->is_auto_enabled);
+-	}
+-
+-	spin_unlock_irqrestore(hba->host->host_lock, flags);
+-	ufsf_scsi_unblock_requests(hba);
++		ufshcd_ahit_enable(hba);
++	}
++	hid->ahit_held = block;
++out:
+@@ -388 +362 @@
+-	ufsf_rpm_put_noidle(hba);
++	return ret;
+@@ -403,2 +377,3 @@
+-	ufshcd_rpm_get_sync(hba);
+-	ufshcd_hold(hba, false);
++	/* Trigger and sysfs callers already hold an active WLUN reference. */
++	pm_runtime_get_noresume(dev);
++	ufshcd_hold(hba);
+@@ -420,0 +396 @@
++	int ret;
+@@ -427,5 +403,3 @@
+-	/*
+-	 * After calling ufshcd_rpm_get_sync(),
+-	 * it is guaranteed that the wlun device is RPM_ACTIVE.
+-	 */
+-	ufshcd_rpm_get_sync(hba);
++	ret = ufshcd_rpm_resume_and_get(hba);
++	if (ret)
++		return ret;
+@@ -442,0 +417 @@
++		ufsf_rpm_put_noidle(hba);
+@@ -446 +421,2 @@
+-	if (ufshid_is_not_present(hid))
++	if (ufshid_is_not_present(hid)) {
++		ufsf_rpm_put_noidle(hba);
+@@ -447,0 +424 @@
++	}
+@@ -484,0 +462,17 @@
++static int ufshid_finish_trigger(struct ufshid_dev *hid)
++{
++	int ret;
++
++	hid->hid_trigger = false;
++	ufshid_init_lba_trigger_mode(hid);
++	ret = ufshid_write_attr(hid, QUERY_ATTR_IDN_HID_OPERATION, HID_OP_DISABLE);
++	if (!hid->manual_ahit_disable)
++		ufshid_set_ahit_block(hid, false);
++#if defined(CONFIG_UFSHID_POC)
++	if (hid->manual_suspend_block)
++		return ret;
++#endif
++	ufshid_allow_enter_suspend(hid);
++	return ret;
++}
++
+@@ -492 +485,0 @@
+-
+@@ -497,13 +490 @@
+-	hid->hid_trigger = false;
+-	HID_DEBUG(hid, "hid_trigger 1 -> 0");
+-
+-	/*
+-	 * disable param mode before issue hid off operation
+-	 */
+-	ufshid_init_lba_trigger_mode(hid);
+-	ufshid_issue_disable(hid);
+-
+-	ufshid_auto_hibern8_enable(hid, 1);
+-
+-	ufshid_allow_enter_suspend(hid);
+-
++	ret = ufshid_finish_trigger(hid);
+@@ -511,2 +492 @@
+-
+-	return 0;
++	return ret;
+@@ -535 +515 @@
+-	int ret;
++	int ret, cleanup;
+@@ -543,0 +524,6 @@
++	ret = ufshid_set_ahit_block(hid, true);
++	if (ret) {
++		ufshid_init_lba_trigger_mode(hid);
++		goto out;
++	}
++
+@@ -545,2 +530,0 @@
+-	HID_DEBUG(hid, "trigger 0 -> 1");
+-
+@@ -548,3 +531,0 @@
+-
+-	ufshid_auto_hibern8_enable(hid, 0);
+-
+@@ -553,6 +534,8 @@
+-		ufshid_release_runtime_pm(hid);
+-		goto err_out;
+-	}
+-
+-	ufshid_schedule_delayed_work(&hid->hid_trigger_work, 0);
+-
++		/* Keep the reference until rollback completes. Preserve the first error. */
++		cleanup = ufshid_finish_trigger(hid);
++		if (cleanup)
++			ERR_MSG("trigger off fail ret (%d)", cleanup);
++	} else {
++		ufshid_schedule_delayed_work(&hid->hid_trigger_work, 0);
++	}
++out:
+@@ -560,8 +542,0 @@
+-
+-	return 0;
+-
+-err_out:
+-	ret = ufshid_trigger_off(hid);
+-	if (unlikely(ret))
+-		ERR_MSG("trigger off fail ret (%d)", ret);
+-
+@@ -635 +610 @@
+-void ufshid_clear_buffer(struct ufshid_dev *hid, unsigned char *buf, __u16 size)
++static void ufshid_clear_buffer(struct ufshid_dev *hid, unsigned char *buf, __u16 size)
+@@ -810,9 +784,0 @@
+-	/* If HCI supports auto hibern8, UFS Driver use it default */
+-	if (ufshcd_is_auto_hibern8_supported(ufsf->hba))
+-		hid->is_auto_enabled = true;
+-	else
+-		hid->is_auto_enabled = false;
+-
+-	/* Save default Auto-Hibernate Idle Timer register value */
+-	hid->ahit = ufsf->hba->ahit;
+-
+@@ -824,0 +791 @@
++		ufsf->hid_dev = NULL;
+@@ -892,0 +860,6 @@
++	if (hid->ahit_held)
++		ufshid_set_ahit_block(hid, false);
++#if defined(CONFIG_UFSHID_POC)
++	if (hid->block_suspend)
++		ufshid_allow_enter_suspend(hid);
++#endif
+@@ -901,0 +875 @@
++	ufsf->hid_dev = NULL;
+@@ -910 +884 @@
+-	struct ufs_hba *hba = hid->ufsf->hba;
++	struct ufs_hba *hba = ufsf->hba;
+@@ -1305,0 +1280,3 @@
++	if (hid->hid_trigger && !val)
++		return -EBUSY;
++	hid->manual_suspend_block = val;
+@@ -1314,2 +1290,0 @@
+-	hid->block_suspend = val ? true : false;
+-
+@@ -1322,3 +1297,9 @@
+-	INFO_MSG("HCI auto hibern8 %d", hid->is_auto_enabled);
+-
+-	return snprintf(buf, PAGE_SIZE, "%d\n", hid->is_auto_enabled);
++	struct ufs_hba *hba = hid->ufsf->hba;
++	u32 timer = 0;
++
++	if (ufshcd_is_auto_hibern8_supported(hba)) {
++		ufshcd_hold(hba);
++		timer = ufshcd_readl(hba, REG_AUTO_HIBERNATE_IDLE_TIMER);
++		ufshcd_release(hba);
++	}
++	return sysfs_emit(buf, "%u\n", !!timer);
+@@ -1330,0 +1312 @@
++	int ret;
+@@ -1339 +1321,8 @@
+-	ufshid_auto_hibern8_enable(hid, val);
++	if (!ufshcd_is_auto_hibern8_supported(hid->ufsf->hba))
++		return -EOPNOTSUPP;
++	if (hid->hid_trigger && val)
++		return -EBUSY;
++	ret = ufshid_set_ahit_block(hid, !val);
++	if (ret)
++		return ret;
++	hid->manual_ahit_disable = !val;
