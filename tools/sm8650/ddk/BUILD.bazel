@@ -9,6 +9,7 @@ ddk_config(
     name = "pineapple_config",
     kernel_build = _GKI,
     kconfigs = [
+        "Kconfig.pineapple",
         "arm64/Kconfig",
         "virt/Kconfig",
     ],
@@ -78,4 +79,64 @@ filegroup(
         ":gh_msgq",
     ],
     visibility = ["//visibility:public"],
+)
+
+ddk_headers(
+    name = "firmware_headers",
+    hdrs = [
+        "include/linux/firmware/qcom/qcom_scm_hab.h",
+        "include/linux/qtee_shmbridge.h",
+        "include/linux/qti-lcp-ppddr.h",
+        "include/soc/qcom/qseecom_scm.h",
+        "include/soc/qcom/secure_buffer.h",
+        "overlay/linux/firmware/qcom/qcom_scm.h",
+        "overlay/linux/firmware/qcom/qcom_tzmem.h",
+        "overlay/linux/soc/qcom/mdt_loader.h",
+    ],
+    includes = ["include"],
+    linux_includes = ["overlay"],
+)
+
+ddk_module(
+    name = "qcom-scm",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "adapt/firmware/qcom_scm.c",
+        "firmware/lcp-ppddr-internal.h",
+        "firmware/qcom_scm-legacy.c",
+        "firmware/qcom_scm-scm.c",
+        "firmware/qcom_scm-smc.c",
+        "firmware/qcom_scm.h",
+        "firmware/qcom_scm_trace.h",
+        "firmware/qcom_tzmem.c",
+        "firmware/qcom_tzmem.h",
+        "firmware/qtee_shmbridge.c",
+        "firmware/qtee_shmbridge_internal.h",
+    ],
+    includes = ["firmware"],
+    deps = [":firmware_headers"],
+    out = "qcom-scm.ko",
+)
+
+ddk_module(
+    name = "secure_buffer",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "adapt/soc/secure_buffer.c",
+        "adapt/soc/trace_secure_buffer.h",
+    ],
+    includes = ["adapt/soc"],
+    deps = [":firmware_headers", ":qcom-scm"],
+    out = "secure_buffer.ko",
+)
+
+ddk_module(
+    name = "mdt_loader",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["soc/mdt_loader.c"],
+    deps = [":firmware_headers", ":qcom-scm"],
+    out = "mdt_loader.ko",
 )

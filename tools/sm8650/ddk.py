@@ -12,6 +12,34 @@ from workspace import HERE, git, link, prepare, projects
 PACKAGE = "device/oneplus/sm8650"
 
 
+PATCHED = {
+    "msgq/gh_msgq.c": "drivers/virt/gunyah/gh_msgq.c",
+    "adapt/firmware/qcom_scm.c": "drivers/firmware/qcom/qcom_scm.c",
+    "adapt/soc/secure_buffer.c": "drivers/soc/qcom/secure_buffer.c",
+    "adapt/soc/trace_secure_buffer.h": "drivers/soc/qcom/trace_secure_buffer.h",
+}
+
+
+def materialize(dst, name, source):
+    output = dst / name
+    if output.parent.resolve() != output.parent or output.is_symlink():
+        raise ValueError(f"Refusing symlinked patch destination {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    patch = source.stem.replace("_", "-")
+    if patch == "gh-msgq":
+        patch += "-local"
+    data = subprocess.check_output([
+        "patch", "--batch", "--fuzz=0", "--output=-", "--silent",
+        str(source), str(HERE / "patches" / (patch + ".patch")),
+    ])
+    if output.exists():
+        if output.read_bytes() != data:
+            raise ValueError(f"Conflicting source in {output}")
+        return
+    with output.open("xb") as f:
+        f.write(data)
+
+
 def install(root):
     dst = root / PACKAGE
     if dst.resolve() != dst:
@@ -19,33 +47,29 @@ def install(root):
     soc = root / "soc-repo"
     _, rev, url, sparse = next(row for row in projects() if row[0] == "soc-repo")
     prepare(soc, rev, url, sparse, False)
-    for name in ("BUILD.bazel", "pineapple_defconfig"):
+    for name in ("BUILD.bazel", "pineapple_defconfig", "Kconfig.pineapple"):
         link(dst / name, HERE / "ddk" / name, True)
     for name, path in {
         "arm64": "arch/arm64/gunyah",
+        "firmware": "drivers/firmware/qcom",
+        "soc": "drivers/soc/qcom",
         "virt": "drivers/virt/gunyah",
         "include": "include",
         "arch_include": "arch/arm64/include",
     }.items():
         link(dst / name, soc / path, True)
 
-    # Keep the one-file adaptation outside the upstream checkout.
-    src = soc / "drivers/virt/gunyah"
-    local = dst / "msgq"
-    if local.is_symlink():
-        raise ValueError(f"Refusing symlinked patch directory {local}")
-    local.mkdir(exist_ok=True)
-    link(local / "hcall_msgq.h", src / "hcall_msgq.h", True)
-    source = local / "gh_msgq.c"
-    patched = subprocess.check_output([
-        "patch", "--batch", "--fuzz=0", "--output=-", "--silent",
-        str(src / "gh_msgq.c"), str(HERE / "patches/gh-msgq-local.patch"),
-    ])
-    if source.is_symlink() or (source.exists() and source.read_bytes() != patched):
-        raise ValueError(f"Conflicting source in {source}")
-    if not source.exists():
-        with source.open("xb") as f:
-            f.write(patched)
+    link(dst / "msgq/hcall_msgq.h", soc / "drivers/virt/gunyah/hcall_msgq.h", True)
+    for output, source in PATCHED.items():
+        materialize(dst, output, soc / source)
+
+    # Only these vendor-specific interfaces take precedence over ACK headers.
+    for header in (
+        "linux/firmware/qcom/qcom_scm.h",
+        "linux/firmware/qcom/qcom_tzmem.h",
+        "linux/soc/qcom/mdt_loader.h",
+    ):
+        link(dst / "overlay" / header, soc / "include" / header, True)
 
     # Record the upstream revision plus the local adaptation.
     status = dst / "workspace_status.json"

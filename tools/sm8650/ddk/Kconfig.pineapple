@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+# ACK supplies the MDT -> SCM -> TZMEM selects. Give the otherwise
+# promptless MDT symbol a module selection in this DDK package.
+config QCOM_MDT_LOADER
+	tristate "Qualcomm MDT firmware loader"
+
+# Vendor-only settings from soc-repo/drivers/{firmware,soc}/qcom/Kconfig.
+config QTEE_SHM_BRIDGE
+	bool "QTI TEE shared memory bridge"
+	depends on QCOM_SCM && QCOM_TZMEM
+	default y if QCOM_SCM
+
+config QCOM_SECURE_BUFFER
+	tristate "Helper functions for secure buffers through TZ"
+	depends on QCOM_SCM

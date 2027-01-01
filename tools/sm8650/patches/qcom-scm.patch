@@ -1,0 +1,20 @@
+diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
+--- a/drivers/firmware/qcom/qcom_scm.c
++++ b/drivers/firmware/qcom/qcom_scm.c
+@@ -43 +42,0 @@
+-#include <include/linux/arm-smccc.h>
+@@ -815 +814 @@
+-int __qcom_scm_get_llcc_missrate(struct device *dev, phys_addr_t in_buf,
++static int __qcom_scm_get_llcc_missrate(struct device *dev, phys_addr_t in_buf,
+@@ -843 +842 @@
+-int __qcom_scm_get_llcc_occupancy(struct device *dev, phys_addr_t in_buf,
++static int __qcom_scm_get_llcc_occupancy(struct device *dev, phys_addr_t in_buf,
+@@ -871 +870 @@
+-int __qcom_scm_memory_lat_profiler(struct device *dev, phys_addr_t in_buf,
++static int __qcom_scm_memory_lat_profiler(struct device *dev, phys_addr_t in_buf,
+@@ -965 +964 @@
+-int __qcom_scm_get_feat_version(struct device *dev, u64 feat_id, u64 *version)
++static int __qcom_scm_get_feat_version(struct device *dev, u64 feat_id, u64 *version)
+@@ -993 +992 @@
+-void qcom_scm_halt_spmi_pmic_arbiter(void)
++static void qcom_scm_halt_spmi_pmic_arbiter(void)

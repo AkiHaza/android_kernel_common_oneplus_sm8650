@@ -1,0 +1,8 @@
+diff --git a/drivers/soc/qcom/secure_buffer.c b/drivers/soc/qcom/secure_buffer.c
+--- a/drivers/soc/qcom/secure_buffer.c
++++ b/drivers/soc/qcom/secure_buffer.c
+@@ -468 +468 @@
+-			set_page_private(nth_page(sg_page(sg), npages), flag);
++			set_page_private(sg_page(sg) + npages, flag);
+@@ -758,0 +759 @@
++MODULE_DESCRIPTION("Qualcomm secure buffer management");

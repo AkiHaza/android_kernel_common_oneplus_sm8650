@@ -1,0 +1,6 @@
+diff --git a/drivers/soc/qcom/trace_secure_buffer.h b/drivers/soc/qcom/trace_secure_buffer.h
+--- a/drivers/soc/qcom/trace_secure_buffer.h
++++ b/drivers/soc/qcom/trace_secure_buffer.h
+@@ -135 +135 @@
+-#define TRACE_INCLUDE_PATH ../../drivers/soc/qcom/
++#define TRACE_INCLUDE_PATH .
