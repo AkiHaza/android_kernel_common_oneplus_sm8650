@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Measure WALT candidate layouts and undefined symbols without producing a .ko."""
+"""Measure WALT and Frame Boost layouts and external references without producing a .ko."""
 
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import re
 import shlex
@@ -75,6 +76,14 @@ def prepare_sources(tmp, args, cpu):
             (out / name).write_text((src / name).read_text())
     subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
                     HERE / "patches/walt-probe.patch"], cwd=tmp, check=True)
+    if args.frame_boost:
+        fb = tmp / "frame_boost"
+        fb.mkdir()
+        for f in (cpu / "sched/frame_boost").glob("*.[ch]"):
+            (fb / f.name).write_text(f.read_text())
+        subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
+                        HERE / "patches/frame-boost-probe.patch"], cwd=tmp, check=True)
+        (tmp / "eas_opt").symlink_to(cpu / "sched/eas_opt", target_is_directory=True)
     (tmp / "kernel/oplus_cpu").symlink_to(cpu, target_is_directory=True)
     (dest / "layout.c").write_text(LAYOUT)
     module = (dest / "modules.bzl").read_text().split('name = "kernel/sched/walt/sched-walt",')[1]
@@ -122,10 +131,23 @@ def probe(args, tmp):
     device = args.bin / "device/oneplus/sm8650"
     tools = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin"
     flags = compile_flags(tmp, args, cache, device)
+    inspect_module(tmp, args, cpu, device, cache, tools, flags, "sched_walt", srcs)
+    if args.frame_boost:
+        mk = (cpu / "sched/frame_boost/Makefile").read_text()
+        row = next(line for line in mk.splitlines() if line.startswith("oplus_bsp_frame_boost-y"))
+        sources = [tmp / "frame_boost" / (f + ".c") for f in re.findall(r"\b(\w+)\.o\b", row)]
+        require(len(sources) == 6, "unexpected Frame Boost object list")
+        flags = flags + ["-I" + str(tmp / "frame_boost")]
+        inspect_module(tmp, args, cpu, device, cache, tools, flags,
+                       "oplus_bsp_frame_boost", sources)
+
+
+def inspect_module(tmp, args, cpu, device, cache, tools, flags, module, srcs):
     defined, undefined = set(), set()
-    for src in [tmp / WALT / "layout.c", *srcs]:
-        macros = ['-DKBUILD_MODFILE="sched_walt"', '-DKBUILD_MODNAME="sched_walt"',
-                  '-D__KBUILD_MODNAME=kmod_sched_walt',
+    probes = [tmp / WALT / "layout.c"] if module == "sched_walt" else []
+    for src in probes + srcs:
+        macros = [f'-DKBUILD_MODFILE="{module}"', f'-DKBUILD_MODNAME="{module}"',
+                  f'-D__KBUILD_MODNAME=kmod_{module}',
                   '-DKBUILD_BASENAME="' + src.stem.replace("-", "_") + '"']
         layout = src.stem == "layout"
         output = tmp / (src.stem + (".ll" if layout else ".bc"))
@@ -154,11 +176,13 @@ def probe(args, tmp):
             _, symbol, owner, *_ = row.split()
             providers[symbol] = owner
     imports = undefined - defined - {"__this_module"}
-    print(f"Probed {len(srcs)} translation units. External bitcode references: {len(imports)}.")
+    print(f"{module}: {len(srcs)} files, {len(imports)} external bitcode references, "
+          f"{len(imports & providers.keys())} in symvers", flush=True)
     pending = imports - providers.keys()
     exports = {}
     for rel in ("sched/sched_assist/sa_fair.c", "sched/sched_assist/sa_sysfs.c",
-                "sched/frame_boost/frame_sysctl.c"):
+                "sched/frame_boost/frame_sysctl.c", "sched/sched_assist/sa_common.c",
+                "sched/eas_opt/oplus_cap.c"):
         for symbol in re.findall(r"^EXPORT_(?:PER_CPU_)?SYMBOL(?:_GPL)?\((\w+)\);",
                                  (cpu / rel).read_text(), re.M):
             exports[symbol] = rel
@@ -166,13 +190,22 @@ def probe(args, tmp):
         print(f"{symbol}\t{exports.get(symbol, 'unresolved')}")
     print("IR probe only. No DDK link, module load, boot allocation or Oplus call paths verified.")
     require(not pending - exports.keys(), "unresolved symbols outside the Oplus provider list")
+    if module == "sched_walt":
+        require({"benchmark_init", "sched_assist_spread_tasks"} <= defined, "missing OEM objects")
+        require({"task_lb_count", "sysctl_input_boost_enabled"} <= pending, "missing OEM imports")
+    else:
+        require({"sysctl_input_boost_enabled", "sysctl_slide_boost_enabled"} <= defined,
+                "missing Frame Boost definitions")
+        require({"real_cpu_cap", "fbg_migrate_task_callback"} <= pending, "missing frame imports")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "bin", "msm61", "vendor", "houji"):
         parser.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
+    parser.add_argument("--frame-boost", action="store_true", help="also probe Frame Boost")
     args = parser.parse_args()
+    os.environ.update(GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0")
     check_inputs(args)
     with TemporaryDirectory(dir=args.root / "out", prefix="walt-probe.") as directory:
         probe(args, Path(directory))

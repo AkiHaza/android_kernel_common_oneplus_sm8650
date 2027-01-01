@@ -1,0 +1,199 @@
+diff --git a/frame_boost/frame_boost.c b/frame_boost/frame_boost.c
+--- a/frame_boost/frame_boost.c
++++ b/frame_boost/frame_boost.c
+@@ -106 +106,3 @@
+-	fbg_sysctl_init();
++	ret = fbg_sysctl_init();
++	if (ret)
++		return ret;
+diff --git a/frame_boost/frame_boost.h b/frame_boost/frame_boost.h
+--- a/frame_boost/frame_boost.h
++++ b/frame_boost/frame_boost.h
+@@ -41 +41 @@
+-void fbg_sysctl_init(void);
++int fbg_sysctl_init(void);
+diff --git a/frame_boost/frame_debug.c b/frame_boost/frame_debug.c
+--- a/frame_boost/frame_debug.c
++++ b/frame_boost/frame_debug.c
+@@ -106 +106 @@
+-		snprintf(buf, sizeof(buf), "C|10000|%s_cpu%d|%d\n", msg, cpu, val);
++		snprintf(buf, sizeof(buf), "C|10000|%s_cpu%d|%lu\n", msg, cpu, val);
+diff --git a/frame_boost/frame_group.c b/frame_boost/frame_group.c
+--- a/frame_boost/frame_group.c
++++ b/frame_boost/frame_group.c
+@@ -1016 +1016 @@
+-void task_rename_hook(void *unused, struct task_struct *p, const char *buf)
++static void task_rename_hook(void *unused, struct task_struct *p, const char *buf)
+@@ -1043,3 +1043,3 @@
+-static void fbg_binder_restore_priority_hook(void *unused, struct binder_transaction *t,
+-	struct task_struct *task)
+-{
++static void fbg_binder_restore_priority_hook(void *unused, struct binder_transaction *t)
++{
++	struct task_struct *task = current;
+@@ -1350 +1350 @@
+-		cap = capacity_orig_of(cpu);
++		cap = arch_scale_cpu_capacity(cpu);
+@@ -1354 +1354 @@
+-		 * capacity_orig_of() to find the max cluster
++		 * arch_scale_cpu_capacity() to find the max cluster
+@@ -1813 +1813 @@
+-bool sf_composition_update_cpufreq(struct task_struct *tsk)
++static bool sf_composition_update_cpufreq(struct task_struct *tsk)
+@@ -1849 +1849 @@
+-void input_update_cpufreq(int grp_id, struct task_struct *tsk)
++static void input_update_cpufreq(int grp_id, struct task_struct *tsk)
+@@ -2056 +2056 @@
+-	u64 runtime, u64 vruntime)
++	u64 runtime)
+@@ -2326,3 +2326,3 @@
+-		util = max(util, READ_ONCE(cfs_rq->avg.util_est.enqueued));
+-
+-	return min_t(unsigned long, util, capacity_orig_of(cpu));
++		util = max(util, READ_ONCE(cfs_rq->avg.util_est));
++
++	return min_t(unsigned long, util, arch_scale_cpu_capacity(cpu));
+@@ -2338,3 +2338 @@
+-	struct util_est ue = READ_ONCE(p->se.avg.util_est);
+-
+-	return max(ue.ewma, (ue.enqueued & ~UTIL_AVG_UNCHANGED));
++	return READ_ONCE(p->se.avg.util_est) & ~UTIL_AVG_UNCHANGED;
+@@ -2386 +2384 @@
+-			READ_ONCE(cfs_rq->avg.util_est.enqueued);
++			READ_ONCE(cfs_rq->avg.util_est);
+@@ -2419 +2417 @@
+-	return min_t(unsigned long, util, capacity_orig_of(cpu));
++	return min_t(unsigned long, util, arch_scale_cpu_capacity(cpu));
+@@ -2597 +2595 @@
+-	unsigned long cpu_capacity = capacity_orig_of(cpu_of(rq));
++	unsigned long cpu_capacity = arch_scale_cpu_capacity(cpu_of(rq));
+@@ -2624 +2622 @@
+-		(cpu_capacity < capacity_orig_of(cpumask_first(&cluster->cpus)));
++		(cpu_capacity < arch_scale_cpu_capacity(cpumask_first(&cluster->cpus)));
+@@ -2668 +2666 @@
+-	return capacity_orig_of(dst_cpu) < capacity_orig_of(cpumask_first(&cluster->cpus));
++	return arch_scale_cpu_capacity(dst_cpu) < arch_scale_cpu_capacity(cpumask_first(&cluster->cpus));
+@@ -2709 +2707 @@
+-	fits = capacity_orig_of(cpu) >= grp_util;
++	fits = arch_scale_cpu_capacity(cpu) >= grp_util;
+@@ -2718 +2716 @@
+-			capacity_orig_of(cpu), fits);
++			arch_scale_cpu_capacity(cpu), fits);
+@@ -2843 +2841 @@
+-	if (!rq->cfs.h_nr_running)
++	if (!rq->cfs.h_nr_runnable)
+diff --git a/frame_boost/frame_info.c b/frame_boost/frame_info.c
+--- a/frame_boost/frame_info.c
++++ b/frame_boost/frame_info.c
+@@ -109 +109 @@
+-void free_fbg_id(int id)
++static void free_fbg_id(int id)
+@@ -186 +186 @@
+-void clear_multi_fbg(void)
++static __maybe_unused void clear_multi_fbg(void)
+diff --git a/frame_boost/frame_sysctl.c b/frame_boost/frame_sysctl.c
+--- a/frame_boost/frame_sysctl.c
++++ b/frame_boost/frame_sysctl.c
+@@ -7 +7,3 @@
+-#include <linux/kmemleak.h>
++#include <linux/hrtimer.h>
++#include <linux/sysctl.h>
++#include "frame_boost.h"
+@@ -9,2 +11,2 @@
+-unsigned int sysctl_frame_boost_enable;
+-unsigned int sysctl_frame_boost_debug;
++int sysctl_frame_boost_enable;
++int sysctl_frame_boost_debug;
+@@ -12 +14 @@
+-unsigned int sysctl_slide_boost_enabled;
++int sysctl_slide_boost_enabled;
+@@ -14 +16 @@
+-unsigned int sysctl_input_boost_enabled;
++int sysctl_input_boost_enabled;
+@@ -17 +19 @@
+-unsigned int sysctl_slide_min_util;
++int sysctl_slide_min_util;
+@@ -23,2 +24,0 @@
+-static int intput_boost_duration;
+-static ktime_t ib_last_time;
+@@ -26 +26 @@
+-void enable_input_boost_timer(void)
++static enum hrtimer_restart input_boost_timeout(struct hrtimer *timer)
+@@ -28,23 +28 @@
+-	ktime_t ktime;
+-
+-	ib_last_time = ktime_get();
+-	ktime = ktime_set(0, intput_boost_duration);
+-
+-	hrtimer_start(&ibtimer, ktime, HRTIMER_MODE_REL);
+-}
+-
+-void disable_input_boost_timer(void)
+-{
+-	hrtimer_cancel(&ibtimer);
+-}
+-
+-enum hrtimer_restart input_boost_timeout(struct hrtimer *timer)
+-{
+-	ktime_t now, delta;
+-
+-	now = ktime_get();
+-	delta = ktime_sub(now, ib_last_time);
+-
+-	ib_last_time = now;
+-	sysctl_input_boost_enabled = 0;
+-
++	WRITE_ONCE(sysctl_input_boost_enabled, 0);
+@@ -54 +32 @@
+-static int input_boost_ctrl_handler(struct ctl_table *table, int write, void __user *buffer,
++static int input_boost_ctrl_handler(const struct ctl_table *table, int write, void *buffer,
+@@ -61 +39 @@
+-	if (!write)
++	if (result || !write)
+@@ -64,2 +42,3 @@
+-	disable_input_boost_timer();
+-	enable_input_boost_timer();
++	hrtimer_cancel(&ibtimer);
++	if (READ_ONCE(sysctl_input_boost_enabled))
++		hrtimer_start(&ibtimer, ns_to_ktime(INPUT_BOOST_DURATION), HRTIMER_MODE_REL);
+@@ -70 +49 @@
+-static int slide_boost_ctrl_handler(struct ctl_table *table, int write, void __user *buffer,
++static int slide_boost_ctrl_handler(const struct ctl_table *table, int write, void *buffer,
+@@ -77 +56 @@
+-	if (!write)
++	if (result || !write)
+@@ -81 +60 @@
+-		disable_input_boost_timer();
++		hrtimer_cancel(&ibtimer);
+@@ -89 +68 @@
+-struct ctl_table frame_boost_table[] = {
++static const struct ctl_table frame_boost_table[] = {
+@@ -127 +105,0 @@
+-	{ }
+@@ -130,10 +108 @@
+-struct ctl_table fbg_base_table[] = {
+-	{
+-		.procname	= "fbg",
+-		.mode		= 0555,
+-		.child		= frame_boost_table,
+-	},
+-	{ },
+-};
+-
+-void fbg_sysctl_init(void)
++int fbg_sysctl_init(void)
+@@ -141,2 +109,0 @@
+-	struct ctl_table_header *hdr;
+-
+@@ -151,7 +118,4 @@
+-	ib_last_time = ktime_get();
+-	intput_boost_duration = INPUT_BOOST_DURATION;
+-	hrtimer_init(&ibtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-	ibtimer.function = &input_boost_timeout;
+-
+-	hdr = register_sysctl_table(fbg_base_table);
+-	kmemleak_not_leak(hdr);
++	hrtimer_setup(&ibtimer, input_boost_timeout, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
++	if (!register_sysctl("fbg", frame_boost_table))
++		return -ENOMEM;
++	return 0;
