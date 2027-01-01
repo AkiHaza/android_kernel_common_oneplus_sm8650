@@ -63,6 +63,6 @@ python3 -B -m unittest discover
 ```bash
 python3 -B core_abi.py --power "$root" "$bin" "$msm61" "$vendor" "$houji" --report "$candidate"
 python3 -B pjd110_inventory.py "$root" "$bin" "$firmware" "$candidate" --lz4 "$lz4" --report "$report"
-cmp "$report/pjd110-early.tsv" ../../docs/sm8650/pjd110-early.tsv
+git show 9ec35f10dd5bb84c41add493c2e078276ab98ad0:docs/sm8650/pjd110-early.tsv | cmp - "$report/pjd110-early.tsv"
 cmp "$report/pjd110-dt.tsv" ../../docs/sm8650/pjd110-dt.tsv
 ```

@@ -61,7 +61,7 @@ python3 -B -m unittest discover -v
 python3 -B check_waffle_sched_cases.py "$root" "$msm61" "$vendor" "$houji"
 python3 -Bu core_abi.py --waffle-sched "$root" "$bin" "$msm61" "$vendor" "$houji" --report "$candidate"
 python3 -Bu pjd110_inventory.py "$root" "$bin" "$firmware" "$candidate" --lz4 "$lz4" --report "$report"
-cmp "$report/pjd110-early.tsv" ../../docs/sm8650/pjd110-early.tsv
+git show a9a351718ff7eda6bb19489dc57bd4bcd67e6bed:docs/sm8650/pjd110-early.tsv | cmp - "$report/pjd110-early.tsv"
 cmp "$report/pjd110-dt.tsv" ../../docs/sm8650/pjd110-dt.tsv
 ```
 

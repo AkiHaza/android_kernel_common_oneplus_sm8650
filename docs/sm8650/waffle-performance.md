@@ -31,7 +31,7 @@ python3 -B check_power_cases.py "$root"
 python3 -B check_performance_cases.py "$root" "$msm61"
 python3 -Bu core_abi.py --waffle-perf "$root" "$bin" "$msm61" "$vendor" "$houji" --report "$candidate"
 python3 -Bu pjd110_inventory.py "$root" "$bin" "$firmware" "$candidate" --lz4 "$lz4" --report "$report"
-cmp "$report/pjd110-early.tsv" ../../docs/sm8650/pjd110-early.tsv
+git show 252bed0cba4bebdaaa2ba88e5ac55863d5f8a2aa:docs/sm8650/pjd110-early.tsv | cmp - "$report/pjd110-early.tsv"
 cmp "$report/pjd110-dt.tsv" ../../docs/sm8650/pjd110-dt.tsv
 ```
 

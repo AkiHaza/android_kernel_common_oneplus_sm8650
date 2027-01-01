@@ -55,3 +55,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [一加 12 调度和调频](../../docs/sm8650/waffle-scheduler.md)用 `core_abi.py --waffle-sched` 在独立副本中准备 18 个候选并与 82 个 DDK 核对。运行 `check_waffle_sched_cases.py` 可单独模拟初始化、任务选择、组 boost、限频和四域频率映射。国行早期清单使用 100 项报告，旧的 68 和 88 项入口仍可运行。
 
 [一加 12 调度软依赖](../../docs/sm8650/waffle-performance.md)用 `core_abi.py --waffle-perf` 加入 msm_performance，形成 101 项联合报告。`check_performance_cases.py` 独立检查 WALT 数据汇总和 PLH 表的 SCMI 发送。硬依赖覆盖率仍按国行 144 项计算。
+
+[一加 12 CPU 温控](../../docs/sm8650/waffle-cooling.md)用 `core_abi.py --waffle-cooling` 加入 thermal_pause、cpu_hotplug，含前批性能软依赖共 103 项。用 `check_cooling_cases.py` 单独模拟暂停并集、外部离线与退出。国行检查新增 pjd110-cooling.tsv。当前 pjd110-early.tsv 对应 103 项报告，较早的报告请对照当批清单。
