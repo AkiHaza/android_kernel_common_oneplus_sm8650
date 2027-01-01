@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Exercise the UFS candidate control paths with mocked host and device operations."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from check_sched_cases import extract
+from ufs_probe import CORE, HERE, HOST, check_inputs, prepare, require
+
+
+def check(args, tmp):
+    prepare(tmp, args)
+    vendor = tmp / HOST / "vendor"
+    core = (tmp / CORE / "ufshcd.c").read_text()
+    adapter = (vendor / "ufsfeature-mimic.c").read_text()
+    hid = (vendor / "ufshid.c").read_text()
+    constants = []
+    for src, name in ((core, "MASK_QUERY_UPIU_FLAG_LOC"), (adapter, "QUERY_REQ_RETRIES"),
+                      (adapter, "QUERY_REQ_TIMEOUT"),
+                      ((vendor / "ufsfeature.h").read_text(), "UFSFEATURE_SELECTOR")):
+        row = re.search(r"^#define\s+" + name + r"\s+.*$", src, re.M)
+        require(row, f"missing {name}")
+        constants.append(row[0])
+    funcs = [extract(core, name) for name in ("ufshcd_init_query", "ufshcd_exec_dev_cmd_traced",
+                                             "ufshcd_query_flag_ext", "ufshcd_query_flag")]
+    funcs.append(extract(adapter, "ufsf_query_flag_retry"))
+    funcs.extend(extract(hid, name) for name in ("ufshid_set_ahit_block", "ufshid_hold_runtime_pm",
+                                                "ufshid_release_runtime_pm", "ufshid_finish_trigger",
+                                                "ufshid_trigger_off", "ufshid_trigger_on"))
+    (tmp / "functions.inc").write_text("\n".join(constants + funcs))
+    out = tmp / "cases"
+    subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Werror", "-fsanitize=undefined",
+                    "-fno-sanitize-recover=all", "-I", tmp, HERE / "ufs_cases.c", "-o", out],
+                   check=True)
+    subprocess.run([out], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("root", "msm61"):
+        parser.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
+    args = parser.parse_args()
+    check_inputs(args)
+    with TemporaryDirectory(dir=args.root / "out", prefix="ufs-cases.") as directory:
+        check(args, Path(directory))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))
