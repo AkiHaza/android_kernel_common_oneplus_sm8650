@@ -1,9 +1,10 @@
 diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
 --- a/kernel/sched/walt/walt.c
 +++ b/kernel/sched/walt/walt.c
-@@ -26,0 +27 @@
+@@ -26,0 +27,2 @@
++#include <linux/sched/android_task_data.h>
 +#include <linux/walt-minidump.h>
-@@ -6171,0 +6173,14 @@
+@@ -6171,0 +6174,14 @@
 +static void walt_publish_timestamps(int status)
 +{
 +#if IS_REACHABLE(CONFIG_QCOM_MINIDUMP) && IS_ENABLED(CONFIG_QCOM_MINIDUMP_PANIC_DUMP)
@@ -18,6 +19,6 @@ diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
 +#endif
 +}
 +
-@@ -6217 +6232 @@
+@@ -6217 +6233 @@
 -	stop_machine(walt_init_stop_handler, NULL, NULL);
 +	walt_publish_timestamps(stop_machine(walt_init_stop_handler, NULL, NULL));

@@ -25,7 +25,7 @@ TICK = "android_vh_account_process_tick_gran"
 STORAGE = "android_task_vendor_data_size"
 READY = "qcom_minidump_walt_ready"
 MISSING = {STORAGE, "__tracepoint_" + TICK, "__tracepoint_android_rvh_place_entity", "sysctl_sched_latency"}
-CORE = ("kernel/fork.c", "include/linux/sched/task.h",
+CORE = ("kernel/fork.c",
         "kernel/sched/cputime.c", "kernel/sched/build_policy.c",
         "kernel/sched/vendor_hooks.c", "include/trace/hooks/sched.h")
 

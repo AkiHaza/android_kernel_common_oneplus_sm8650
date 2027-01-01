@@ -1,0 +1,13 @@
+7 function symbol(s) added
+  'int __traceiter_android_rvh_place_entity(void*, struct cfs_rq*, struct sched_entity*, int, u64*)'
+  'int __traceiter_android_vh_account_process_tick_gran(void*, int, int*)'
+  'unsigned int android_task_vendor_data_size()'
+  'int gunyah_rm_register_platform_ops(const struct gunyah_rm_platform_ops*)'
+  'void gunyah_rm_unregister_platform_ops(const struct gunyah_rm_platform_ops*)'
+  'int ufshcd_query_flag_ext(struct ufs_hba*, enum query_opcode, enum flag_idn, u8, u8, int, bool*, ufshcd_query_trace_fn)'
+  'void ufshcd_set_variant_ioctl(struct ufs_hba*, ufshcd_ioctl_fn)'
+
+3 variable symbol(s) added
+  'struct tracepoint __tracepoint_android_rvh_place_entity'
+  'struct tracepoint __tracepoint_android_vh_account_process_tick_gran'
+  'unsigned int sysctl_sched_latency'

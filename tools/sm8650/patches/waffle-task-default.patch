@@ -1,0 +1,10 @@
+diff --git a/init/main.c b/init/main.c
+--- a/init/main.c
++++ b/init/main.c
+@@ -885 +885,5 @@
+-	arch_task_struct_size = sizeof(struct task_struct);
++	/* Waffle 4K profile. A valid early parameter still takes precedence. */
++	enum { waffle_walt_bytes = 464 };
++
++	BUILD_BUG_ON(waffle_walt_bytes > sizeof(vendor_data_pad));
++	arch_task_struct_size = sizeof(struct task_struct) + waffle_walt_bytes;
