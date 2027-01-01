@@ -1,6 +1,6 @@
 # 一加 12 的 CPU 暂停和热插拔
 
-**M1 离线候选。** 在[性能事件](waffle-performance.md)的 101 项联合报告上加入 thermal_pause.ko 和 cpu_hotplug.ko。[国行早期清单](pjd110-early.tsv)第 110 和 112 项都有了同名候选。目前 144 个硬依赖中有 94 个同名，约 65.3%。尚未验证设备启动、温度读数或实际保护动作。
+**M1 离线候选。** 在[性能事件](waffle-performance.md)的 101 项联合报告上加入 thermal_pause.ko 和 cpu_hotplug.ko。[国行早期清单](pjd110-early.tsv)第 110 和 112 项都有了同名候选。本批 144 个硬依赖中有 94 个同名，约 65.3%。尚未验证设备启动、温度读数或实际保护动作。
 
 ## 国行实装
 
@@ -37,9 +37,10 @@ python3 -B check_cooling_cases.py
 python3 -B check_performance_cases.py "$root" "$msm61"
 python3 -Bu core_abi.py --waffle-cooling "$root" "$bin" "$msm61" "$vendor" "$houji" --report "$candidate"
 python3 -Bu pjd110_inventory.py "$root" "$bin" "$firmware" "$candidate" --lz4 "$lz4" --report "$report"
-for name in early dt cooling; do
+git show f63552c11049b944d8aeb97d718f83e032c6fba6:docs/sm8650/pjd110-early.tsv | cmp - "$report/pjd110-early.tsv"
+for name in dt cooling; do
   cmp "$report/pjd110-$name.tsv" "../../docs/sm8650/pjd110-$name.tsv"
 done
 ```
 
-**未形成完整温控链。** qcom_tsens、bcl_pmic5 和 thermal_minidump 尚未接入。国行 qcom_tsens 与后续 qcom-spmi-adc5-gen3 都导入三项 thermal_minidump 接口。后续要核对 minidump 提供方尚未就绪时的注册、移除和记录寿命。两个构建基底还需统一，10 项扩展核心接口仍待评审。无可信签名、真机加载、硬件加密或启动结论。
+**本批只验证冷却设备。** qcom_tsens、bcl_pmic5 和 thermal_minidump 的后续结果见[传感器与限流](waffle-sensors.md)。国行 qcom_tsens 与后续 qcom-spmi-adc5-gen3 都导入三项 thermal_minidump 接口。后续还需实测 minidump 提供方尚未就绪时的注册、移除和记录寿命。两个构建基底还需统一，10 项扩展核心接口仍待评审。无可信签名、真机加载、硬件加密或启动结论。

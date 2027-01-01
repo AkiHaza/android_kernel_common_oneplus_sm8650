@@ -107,11 +107,11 @@ index	module	build_6_18	stock_dep_count	candidate_dep_count
 106	rtc-pm8xxx.ko	ddk	0	0
 107	qcom-reboot-reason.ko	ddk	0	0
 108	test-kit.ko	pending	0	-
-109	qcom_tsens.ko	pending	15	-
+109	qcom_tsens.ko	candidate	15	5
 110	thermal_pause.ko	candidate	9	13
-111	bcl_pmic5.ko	pending	14	-
+111	bcl_pmic5.ko	candidate	14	4
 112	cpu_hotplug.ko	candidate	0	0
-113	thermal_minidump.ko	pending	13	-
+113	thermal_minidump.ko	candidate	13	3
 114	qcom-cpufreq-hw.ko	candidate	3	3
 115	sdhci-msm.ko	pending	21	-
 116	cqhci.ko	pending	0	-
