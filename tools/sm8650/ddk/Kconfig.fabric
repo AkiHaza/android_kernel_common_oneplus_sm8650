@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+# The logger consumes the WALT layout. sched_walt itself has additional KMI requirements.
+config SCHED_WALT
+	tristate "WALT task layout"
+	depends on SMP
+config SCHED_WALT_NR_CPUS
+	int "Maximum number of CPUs managed by WALT"
+	depends on SCHED_WALT
+	range 2 32
+	default 8
+
+config QCOM_DEBUG_SYMBOL
+	tristate "Qualcomm debug symbols"
+	depends on ANDROID_DEBUG_KINFO
+
+config QCOM_MINIDUMP
+	tristate "Qualcomm SMEM minidump"
+	depends on QCOM_SMEM && QCOM_DEBUG_SYMBOL
+config QCOM_MINIDUMP_SMEM
+	bool
+	default y if QCOM_MINIDUMP && QCOM_SMEM
+config MINIDUMP_MAX_ENTRIES
+	int "Minidump entry budget"
+	depends on QCOM_MINIDUMP
+	default 200
+config QCOM_MINIDUMP_PANIC_DUMP
+	bool "Panic diagnostic buffers"
+	depends on QCOM_MINIDUMP
+config QCOM_MINIDUMP_PANIC_CPU_CONTEXT
+	bool "CPU context"
+	depends on ARM64 && QCOM_MINIDUMP_PANIC_DUMP
+config QCOM_MINIDUMP_PANIC_MEMORY_INFO
+	bool "Memory diagnostics"
+	depends on QCOM_MINIDUMP_PANIC_DUMP && DMA_SHARED_BUFFER
+config QCOM_MINIDUMP_PANIC_KTASK_STACK
+	bool
+	depends on QCOM_MINIDUMP_PANIC_DUMP && DETECT_HUNG_TASK && STACKTRACE
+	default y
+config QCOM_DYN_MINIDUMP_STACK
+	bool "Dynamic current stack registration"
+	depends on QCOM_MINIDUMP
+config QCOM_MINIDUMP_FTRACE
+	bool "Minidump ftrace buffers"
+	depends on QCOM_MINIDUMP && FTRACE
+config QCOM_MINIDUMP_PSTORE
+	bool "Minidump pstore buffers"
+	depends on QCOM_MINIDUMP && ARM64 && PSTORE
+
+config IPC_LOGGING
+	tristate "Qualcomm IPC logging"
+	depends on QCOM_MINIDUMP
+config IPC_LOG_MINIDUMP_BUFFERS
+	int "IPC minidump buffers"
+	depends on IPC_LOGGING
+
+# QCOM_RPMH and QCOM_CLK_RPMH are in ACK.
+config QCOM_CRM
+	tristate "Qualcomm clock resource manager"
+	depends on QCOM_RPMH && IPC_LOGGING && ARCH_QCOM
+config QCOM_RPMH_TIMEOUT
+	int
+	default 5000 if QCOM_RPMH
+
+config INTERCONNECT_QCOM_PINEAPPLE
+	tristate "Qualcomm Pineapple interconnect"
+	depends on INTERCONNECT_QCOM_RPMH_POSSIBLE && QCOM_CRM
+	select INTERCONNECT_QCOM_RPMH
+	select INTERCONNECT_QCOM_BCM_VOTER
+	select INTERCONNECT_QCOM_QOS
+
+if COMMON_CLK_QCOM
+config SM_GCC_PINEAPPLE
+	tristate "Pineapple global clocks"
+config SM_TCSRCC_PINEAPPLE
+	tristate "Pineapple TCSR clocks"
+config SM_CAMCC_PINEAPPLE
+	tristate "Pineapple camera clocks"
+config SM_VIDEOCC_PINEAPPLE
+	tristate "Pineapple video clocks"
+config SM_GPUCC_PINEAPPLE
+	tristate "Pineapple GPU clocks"
+config SM_DISPCC_PINEAPPLE
+	tristate "Pineapple display clocks"
+config SM_DEBUGCC_PINEAPPLE
+	tristate "Pineapple debug clocks"
+endif

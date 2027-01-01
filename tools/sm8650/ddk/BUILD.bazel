@@ -817,3 +817,359 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+# Keep private scheduler headers and the two different trace.h files local to their groups.
+ddk_config(
+    name = "pineapple_fabric_config",
+    kernel_build = _GKI,
+    kconfigs = ["Kconfig.fabric"],
+    defconfig = "fabric_defconfig",
+    deps = [":pineapple_iommu_config"],
+)
+
+ddk_headers(
+    name = "fabric_diag_headers",
+    hdrs = [
+        "ack/drivers/android/debug_kinfo.h",
+        "ack/kernel/sched/cpudeadline.h",
+        "ack/kernel/sched/cpupri.h",
+        "ack/kernel/sched/ext.h",
+        "ack/kernel/sched/features.h",
+        "ack/kernel/sched/sched.h",
+        "ack/kernel/sched/stats.h",
+        "ack/kernel/time/tick-internal.h",
+        "ack/kernel/time/tick-sched.h",
+        "ack/kernel/time/timekeeping.h",
+        "ack/kernel/workqueue_internal.h",
+        "ack/mm/internal.h",
+        "ack/mm/slab.h",
+        "ack/mm/vma.h",
+        "fabric/drivers/soc/qcom/debug_symbol.h",
+        "fabric/drivers/soc/qcom/elf.h",
+        "fabric/drivers/soc/qcom/minidump_memory.h",
+        "fabric/drivers/soc/qcom/minidump_private.h",
+        "fabric/include/linux/sched/walt.h",
+        "fabric/include/linux/walt-minidump.h",
+        "fabric/kernel/trace/ipc_logging_private.h",
+        "include/linux/gunyah/gh_common.h",
+        "include/linux/gunyah/gh_rm_drv.h",
+        "include/linux/ipc_logging.h",
+        "include/soc/qcom/minidump.h",
+    ],
+    includes = ["ack", "include"],
+    linux_includes = ["fabric/include"],
+)
+
+ddk_headers(
+    name = "fabric_rpmh_headers",
+    hdrs = [
+        "fabric/drivers/soc/qcom/rpmh-internal.h",
+        "fabric/drivers/soc/qcom/trace-crm.h",
+        "fabric/drivers/soc/qcom/trace-rpmh.h",
+        "fabric/include/dt-bindings/soc/qcom,rpmh-rsc.h",
+        "fabric/include/soc/qcom/cmd-db.h",
+        "fabric/include/soc/qcom/rpmh.h",
+        "include/linux/ipc_logging.h",
+        "include/soc/qcom/crm.h",
+    ],
+    includes = ["include"],
+    linux_includes = ["fabric/include"],
+)
+
+ddk_headers(
+    name = "fabric_noc_headers",
+    hdrs = [
+        "ack/drivers/interconnect/qcom/icc-common.h",
+        "fabric/drivers/interconnect/qcom/bcm-voter.h",
+        "fabric/drivers/interconnect/qcom/icc-debug.h",
+        "fabric/drivers/interconnect/qcom/icc-rpmh.h",
+        "fabric/drivers/interconnect/qcom/qnoc-qos.h",
+        "fabric/drivers/interconnect/qcom/trace.h",
+        "fabric/include/dt-bindings/interconnect/qcom,pineapple.h",
+        "fabric/include/soc/qcom/cmd-db.h",
+        "fabric/include/soc/qcom/rpmh.h",
+        "include/soc/qcom/crm.h",
+        "io_include/soc/qcom/socinfo.h",
+    ],
+    includes = ["ack", "include"],
+    linux_includes = ["fabric/include", "io_include"],
+)
+
+ddk_headers(
+    name = "fabric_clk_headers",
+    hdrs = [
+        "ack/drivers/clk/clk.h",
+        "fabric/drivers/clk/qcom/clk-alpha-pll.h",
+        "fabric/drivers/clk/qcom/clk-branch.h",
+        "fabric/drivers/clk/qcom/clk-debug.h",
+        "fabric/drivers/clk/qcom/clk-hfpll.h",
+        "fabric/drivers/clk/qcom/clk-opp.h",
+        "fabric/drivers/clk/qcom/clk-pll.h",
+        "fabric/drivers/clk/qcom/clk-pm.h",
+        "fabric/drivers/clk/qcom/clk-rcg.h",
+        "fabric/drivers/clk/qcom/clk-regmap-divider.h",
+        "fabric/drivers/clk/qcom/clk-regmap-mux-div.h",
+        "fabric/drivers/clk/qcom/clk-regmap-mux.h",
+        "fabric/drivers/clk/qcom/clk-regmap-phy-mux.h",
+        "fabric/drivers/clk/qcom/clk-regmap.h",
+        "fabric/drivers/clk/qcom/common.h",
+        "fabric/drivers/clk/qcom/gdsc-debug.h",
+        "fabric/drivers/clk/qcom/gdsc.h",
+        "fabric/drivers/clk/qcom/reset.h",
+        "fabric/drivers/clk/qcom/trace.h",
+        "fabric/drivers/clk/qcom/vdd-class.h",
+        "fabric/drivers/clk/qcom/vdd-level.h",
+        "fabric/include/dt-bindings/clock/qcom,rpmh.h",
+        "fabric/include/soc/qcom/cmd-db.h",
+        "fabric/include/soc/qcom/rpmh.h",
+        "include/dt-bindings/clock/qcom,camcc-pineapple.h",
+        "include/dt-bindings/clock/qcom,dispcc-pineapple.h",
+        "include/dt-bindings/clock/qcom,gcc-pineapple.h",
+        "include/dt-bindings/clock/qcom,gpucc-pineapple.h",
+        "include/dt-bindings/clock/qcom,tcsrcc-pineapple.h",
+        "include/dt-bindings/clock/qcom,videocc-pineapple.h",
+        "include/dt-bindings/regulator/qcom,rpmh-regulator-levels.h",
+        "include/linux/clk/qcom.h",
+        "include/soc/qcom/crm.h",
+        "include/soc/qcom/minidump.h",
+    ],
+    includes = ["ack", "include"],
+    linux_includes = ["fabric/include"],
+)
+
+ddk_module(
+    name = "debug_symbol",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/soc/qcom/debug_symbol.c"],
+    includes = ["fabric/drivers/soc/qcom"],
+    deps = [":fabric_diag_headers"],
+    out = "debug_symbol.ko",
+)
+
+ddk_module(
+    name = "minidump",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = [
+        "fabric/drivers/soc/qcom/minidump_log.c",
+        "fabric/drivers/soc/qcom/msm_minidump.c",
+        "fabric/drivers/soc/qcom/minidump_memory.c",
+        "fabric/drivers/soc/qcom/minidump_smem.c",
+    ],
+    includes = ["fabric/drivers/soc/qcom"],
+    deps = [":fabric_diag_headers", ":debug_symbol", ":smem"],
+    out = "minidump.ko",
+)
+
+ddk_module(
+    name = "qcom_ipc_logging",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = [
+        "fabric/kernel/trace/ipc_logging.c",
+        "fabric/kernel/trace/ipc_logging_debug.c",
+    ],
+    includes = ["fabric/kernel/trace"],
+    deps = [":fabric_diag_headers", ":minidump"],
+    out = "qcom_ipc_logging.ko",
+)
+
+ddk_module(
+    name = "crm",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/soc/qcom/crm.c"],
+    includes = ["fabric/drivers/soc/qcom"],
+    deps = [":fabric_rpmh_headers", ":qcom_ipc_logging"],
+    out = "crm.ko",
+)
+
+ddk_module(
+    name = "qcom_rpmh",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = [
+        "fabric/drivers/soc/qcom/rpmh-rsc.c",
+        "fabric/drivers/soc/qcom/rpmh.c",
+    ],
+    includes = ["fabric/drivers/soc/qcom"],
+    deps = [":fabric_rpmh_headers", ":cmd-db", ":crm", ":qcom_ipc_logging"],
+    out = "qcom_rpmh.ko",
+)
+
+ddk_module(
+    name = "icc-bcm-voter",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/interconnect/qcom/bcm-voter.c"],
+    includes = ["fabric/drivers/interconnect/qcom"],
+    deps = [":fabric_noc_headers", ":crm", ":qcom_rpmh"],
+    out = "icc-bcm-voter.ko",
+)
+
+ddk_module(
+    name = "icc-rpmh",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/interconnect/qcom/icc-rpmh.c"],
+    includes = ["fabric/drivers/interconnect/qcom"],
+    deps = [":fabric_noc_headers", ":cmd-db", ":icc-bcm-voter", ":icc-debug", ":socinfo"],
+    out = "icc-rpmh.ko",
+)
+
+ddk_module(
+    name = "qnoc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/interconnect/qcom/pineapple.c"],
+    includes = ["fabric/drivers/interconnect/qcom"],
+    deps = [":fabric_noc_headers", ":icc-rpmh", ":qnoc-qos"],
+    out = "qnoc-pineapple.ko",
+)
+
+ddk_module(
+    name = "clk-qcom",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = [
+        "fabric/drivers/clk/qcom/clk-alpha-pll.c",
+        "fabric/drivers/clk/qcom/clk-branch.c",
+        "fabric/drivers/clk/qcom/clk-debug.c",
+        "fabric/drivers/clk/qcom/clk-hfpll.c",
+        "fabric/drivers/clk/qcom/clk-opp.c",
+        "fabric/drivers/clk/qcom/clk-pll.c",
+        "fabric/drivers/clk/qcom/clk-pm.c",
+        "fabric/drivers/clk/qcom/clk-rcg.c",
+        "fabric/drivers/clk/qcom/clk-rcg2.c",
+        "fabric/drivers/clk/qcom/clk-regmap-divider.c",
+        "fabric/drivers/clk/qcom/clk-regmap-mux-div.c",
+        "fabric/drivers/clk/qcom/clk-regmap-mux.c",
+        "fabric/drivers/clk/qcom/clk-regmap-phy-mux.c",
+        "fabric/drivers/clk/qcom/clk-regmap.c",
+        "fabric/drivers/clk/qcom/common.c",
+        "fabric/drivers/clk/qcom/reset.c",
+        "fabric/drivers/clk/qcom/vdd-class.c",
+        "fabric/drivers/clk/qcom/gdsc.c",
+        "fabric/drivers/clk/qcom/gdsc-debug.c",
+    ],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":crm", ":gdsc-regulator", ":icc-clk"],
+    out = "clk-qcom.ko",
+)
+
+ddk_module(
+    name = "clk-dummy",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/clk-dummy.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "clk-dummy.ko",
+)
+
+ddk_module(
+    name = "clk-rpmh",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/clk-rpmh.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":cmd-db", ":qcom_rpmh"],
+    out = "clk-rpmh.ko",
+)
+
+ddk_module(
+    name = "gcc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/gcc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "gcc-pineapple.ko",
+)
+
+ddk_module(
+    name = "tcsrcc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/tcsrcc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "tcsrcc-pineapple.ko",
+)
+
+ddk_module(
+    name = "camcc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/camcc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "camcc-pineapple.ko",
+)
+
+ddk_module(
+    name = "videocc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/videocc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "videocc-pineapple.ko",
+)
+
+ddk_module(
+    name = "gpucc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/gpucc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "gpucc-pineapple.ko",
+)
+
+ddk_module(
+    name = "dispcc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/dispcc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-qcom"],
+    out = "dispcc-pineapple.ko",
+)
+
+ddk_module(
+    name = "debugcc-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_fabric_config",
+    srcs = ["fabric/drivers/clk/qcom/debugcc-pineapple.c"],
+    includes = ["fabric/drivers/clk/qcom"],
+    deps = [":fabric_clk_headers", ":clk-dummy", ":clk-qcom"],
+    out = "debugcc-pineapple.ko",
+)
+
+filegroup(
+    name = "pineapple_fabric",
+    srcs = [
+        ":pineapple_iommu",
+        ":debug_symbol",
+        ":minidump",
+        ":qcom_ipc_logging",
+        ":crm",
+        ":qcom_rpmh",
+        ":icc-bcm-voter",
+        ":icc-rpmh",
+        ":qnoc-pineapple",
+        ":clk-qcom",
+        ":clk-dummy",
+        ":clk-rpmh",
+        ":gcc-pineapple",
+        ":tcsrcc-pineapple",
+        ":camcc-pineapple",
+        ":videocc-pineapple",
+        ":gpucc-pineapple",
+        ":dispcc-pineapple",
+        ":debugcc-pineapple",
+    ],
+    visibility = ["//visibility:public"],
+)

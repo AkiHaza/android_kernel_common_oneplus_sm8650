@@ -124,6 +124,9 @@ def read_module(path, package, sources, release, scm, providers):
     if name == "qcom_scm":
         # CONFIG_QCOM_QSEECOM depends on QCOM_SCM=y. This target has SCM=m.
         expected -= {"qcom_scm_qseecom_app_get_id", "qcom_scm_qseecom_app_send"}
+    if name == "clk_qcom":
+        # The Pineapple fragment does not enable QCOM_MINIDUMP_CLK.
+        expected.remove("clk_debug_register_minidump")
     if name == "qcom_iommu_util":
         # This notifier exists only with CONFIG_IOMMU_IO_PGTABLE_FAST_PROVE_TLB.
         expected.remove("av8l_register_notify")
@@ -132,6 +135,43 @@ def read_module(path, package, sources, release, scm, providers):
     deps = {normalize(m) for m in run("modinfo", "-F", "depends", path).split(",") if m}
     signer = run("modinfo", "-F", "signer", path) or "unsigned"
     return imports, deps, len(exports), signer
+
+
+def check_fabric_config(parent, settings, requested):
+    expected = {s for s in parent if s.startswith("CONFIG_") and "=" in s} | requested
+    require(expected <= settings, f"fabric settings missing: {sorted(expected - settings)}")
+    forbidden = ("CONFIG_CFI_PERMISSIVE=", "CONFIG_QCOM_MINIDUMP_RM=", "CONFIG_QCOM_MINIDUMP_VIRTIO=",
+                 "CONFIG_QCOM_MINIDUMP_CLK=", "CONFIG_IPC_LOGGING_CDEV=", "CONFIG_SCHED_WALT_DEBUG=")
+    require(not any(row.startswith(forbidden) for row in settings), "unexpected fabric configuration")
+
+
+def check_fabric_edges(modules, providers):
+    from sched_probe import READY, STORAGE
+    from storage_providers import CLOCKS
+    edges = {
+        "minidump": {"qcom_smem_get", "debug_symbol_lookup_name", "stack_trace_save_tsk",
+                     "dma_buf_iter_begin", "dma_buf_iter_next", "dma_buf_put", "is_dma_buf_file",
+                     "__tracepoint_sched_switch", "__tracepoint_android_vh_ipi_stop"},
+        "qcom_ipc_logging": {"msm_minidump_add_region", "msm_minidump_enabled"},
+        "crm": {"ipc_log_string", "ipc_log_context_create"},
+        "qcom_rpmh": {"cmd_db_is_standalone", "crm_dump_regs", "ipc_log_string"},
+        "icc_bcm_voter": {"crm_write_bw_pt_vote", "rpmh_write_batch", "rpmh_invalidate"},
+        "icc_rpmh": {"socinfo_get_part_info", "qcom_icc_debug_register", "qcom_icc_debug_unregister",
+                     "qcom_icc_bcm_voter_commit", "cmd_db_read_addr", "qcom_icc_xlate_extended"},
+        "qnoc_pineapple": {"qcom_icc_rpmh_probe", "qcom_icc_rpmh_remove", "qcom_qnoc4_ops"},
+        "clk_qcom": {"devm_icc_clk_register", "gdsc_debug_print_regs", "crm_get_device",
+                     "crm_write_perf_ol", "crm_write_bw_vote"},
+        "clk_rpmh": {"cmd_db_read_addr", "rpmh_write", "rpmh_write_async"},
+        **{n + "_pineapple": {"qcom_cc_really_probe", "qcom_cc_map"} for n in CLOCKS if n != "debugcc"},
+    }
+    for name, symbols in edges.items():
+        missing = symbols - modules[name][0].keys()
+        require(not missing, f"{name}: missing fabric imports {sorted(missing)}")
+    require(not {STORAGE, "sched_set_boost"} & modules["minidump"][0].keys(),
+            "minidump must not require scheduler initialization")
+    for sym, name in ((READY, "minidump"), ("qcom_clk_set_flags", "clk_qcom"),
+                      ("ipc_log_string", "qcom_ipc_logging")):
+        require(sym in providers and providers[sym][0] == name, f"missing {sym} from {name}")
 
 
 def main():
@@ -143,7 +183,10 @@ def main():
     group.add_argument("--platform", action="store_true", help="check pineapple_platform")
     group.add_argument("--storage", action="store_true", help="check pineapple_storage")
     group.add_argument("--iommu", action="store_true", help="check pineapple_iommu")
+    group.add_argument("--fabric", action="store_true", help="check pineapple_fabric")
     args = parser.parse_args()
+    if args.fabric:
+        args.iommu = True
     if args.iommu:
         args.storage = True
     if args.storage:
@@ -220,6 +263,12 @@ def main():
         forbidden = ("CONFIG_ARM_SMMU_V3=", "CONFIG_DRM_MSM=", "CONFIG_CFI_PERMISSIVE=",
                      "CONFIG_ARM_SMMU_QCOM_DEBUG=", "CONFIG_IOMMU_IO_PGTABLE_FAST_PROVE_TLB=")
         require(not any(row.startswith(forbidden) for row in current), "unexpected IOMMU settings")
+    if args.fabric:
+        from fabric_ddk import DEFAULTS, SOURCES as fabric
+        targets.update({name: ["fabric/" + str(src) for src in paths] for name, paths in fabric.items()})
+        settings = set((device / "pineapple_fabric_config/out_dir/.config").read_text().splitlines())
+        requested = set((HERE / "ddk/fabric_defconfig").read_text().splitlines())
+        check_fabric_config(current, settings, requested | DEFAULTS)
     providers = {}
     for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
         value, symbol, owner, *_ = row.split()
@@ -256,6 +305,10 @@ def main():
         util = device / "qcom_iommu_util/qcom_iommu_util.ko"
         require("cleanup_module" not in run("readelf", "-Ws", util).split(),
                 "IOMMU utility owns restricted vendor hooks and must stay loaded")
+    if args.fabric:
+        check_fabric_edges(modules, providers)
+        namespaces = run("modinfo", "-F", "import_ns", device / "minidump/minidump.ko")
+        require(set(namespaces.splitlines()) == {"DMA_BUF", "MINIDUMP"}, "minidump namespace mismatch")
     graph = {}
     matched = external = exported = 0
     for name, (imports, deps, count, signer) in modules.items():

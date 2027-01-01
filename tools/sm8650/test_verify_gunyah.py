@@ -2,7 +2,7 @@
 
 import unittest
 
-from verify_gunyah import compare_imports, crc_table, normalize, register
+from verify_gunyah import check_fabric_config, compare_imports, crc_table, normalize, register
 
 
 class ModuleGraphTest(unittest.TestCase):
@@ -49,6 +49,27 @@ class ModuleGraphTest(unittest.TestCase):
     def test_duplicate_row(self):
         with self.assertRaisesRegex(ValueError, "duplicate CRC"):
             crc_table("0x1 name\n0x1 name\n")
+
+
+class FabricConfigTest(unittest.TestCase):
+    def setUp(self):
+        self.parent = {"CONFIG_CFI=y", "# CONFIG_QCOM_RPMH is not set"}
+        self.requested = {"CONFIG_QCOM_RPMH=m", "CONFIG_QCOM_MINIDUMP_PANIC_KTASK_STACK=y"}
+        self.active = self.requested | {"CONFIG_CFI=y"}
+
+    def test_select(self):
+        check_fabric_config(self.parent, self.active, self.requested)
+
+    def test_inheritance_and_defaults(self):
+        for setting in self.active:
+            with self.subTest(setting=setting), self.assertRaisesRegex(ValueError, "missing"):
+                check_fabric_config(self.parent, self.active - {setting}, self.requested)
+
+    def test_incompatible_profiles(self):
+        for option in ("CFI_PERMISSIVE", "QCOM_MINIDUMP_CLK", "QCOM_MINIDUMP_RM",
+                       "IPC_LOGGING_CDEV", "QCOM_MINIDUMP_VIRTIO", "SCHED_WALT_DEBUG"):
+            with self.subTest(option=option), self.assertRaisesRegex(ValueError, "unexpected"):
+                check_fabric_config(self.parent, self.active | {"CONFIG_" + option + "=y"}, self.requested)
 
 
 if __name__ == "__main__":

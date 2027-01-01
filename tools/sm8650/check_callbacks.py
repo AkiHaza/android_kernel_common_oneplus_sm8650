@@ -69,7 +69,10 @@ def main():
     parser.add_argument("bazel_bin", type=Path)
     parser.add_argument("--storage", action="store_true", help="also check pineapple_storage")
     parser.add_argument("--iommu", action="store_true", help="also check pineapple_iommu")
+    parser.add_argument("--fabric", action="store_true", help="also check pineapple_fabric")
     args = parser.parse_args()
+    if args.fabric:
+        args.iommu = True
     tool = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-objdump"
     device = args.bazel_bin / "device/oneplus/sm8650"
     compare(tool, args.bazel_bin / "common/kernel_aarch64/vmlinux",
@@ -114,6 +117,35 @@ def main():
     if args.iommu:
         from iommu_probe import verify_calls
         verify_calls(tool.parent, kernel, lambda mod, fn: callback_word(device / mod / (mod + ".ko"), fn))
+    if args.fabric:
+        for name, fn in (
+                ("minidump", "minidump_smem_driver_probe"),
+                ("crm", "crm_probe"),
+                ("qcom_rpmh", "rpmh_rsc_probe"),
+                ("icc-bcm-voter", "qcom_icc_bcm_voter_probe"),
+                ("qnoc-pineapple", "qnoc_probe"),
+                ("clk-dummy", "dummy_clk_probe"),
+                ("clk-rpmh", "clk_rpmh_probe"),
+                ("gcc-pineapple", "gcc_pineapple_probe"),
+                ("tcsrcc-pineapple", "tcsr_cc_pineapple_probe"),
+                ("camcc-pineapple", "cam_cc_pineapple_probe"),
+                ("videocc-pineapple", "video_cc_pineapple_probe"),
+                ("gpucc-pineapple", "gpu_cc_pineapple_probe"),
+                ("dispcc-pineapple", "disp_cc_pineapple_probe"),
+                ("debugcc-pineapple", "clk_debug_pineapple_probe")):
+            compare(tool, kernel, "platform_probe", device / name / (name + ".ko"), [fn])
+        # qnoc-pineapple takes its remove callback directly from icc-rpmh.
+        for name, fn in (("icc-bcm-voter", "qcom_icc_bcm_voter_remove"),
+                         ("icc-rpmh", "qcom_icc_rpmh_remove"), ("clk-dummy", "dummy_clk_remove")):
+            compare(tool, kernel, "platform_remove", device / name / (name + ".ko"), [fn])
+        for site, fn in (
+                ("sched_switch", "md_current_stack_notifer"),
+                ("android_vh_ipi_stop", "md_ipi_stop"),
+                ("android_vh_ftrace_oops_enter", "md_trace_oops_enter"),
+                ("android_vh_ftrace_oops_exit", "md_trace_oops_exit"),
+                ("android_vh_ftrace_format_check", "md_update_trace_fmt"),
+                ("android_vh_ftrace_dump_buffer", "md_dump_trace_buf")):
+            compare(tool, kernel, "__traceiter_" + site, device / "minidump/minidump.ko", [fn])
     print("Selected call-site type IDs only. Runtime dispatch and behavior are untested.")
 
 
