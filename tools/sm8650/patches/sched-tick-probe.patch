@@ -1,0 +1,28 @@
+diff --git a/ack/include/trace/hooks/sched.h b/ack/include/trace/hooks/sched.h
+--- a/ack/include/trace/hooks/sched.h
++++ b/ack/include/trace/hooks/sched.h
+@@ -529,0 +530,4 @@
++DECLARE_HOOK(android_vh_account_process_tick_gran,
++	TP_PROTO(int user_tick, int *ticks),
++	TP_ARGS(user_tick, ticks));
++
+diff --git a/ack/kernel/sched/cputime.c b/ack/kernel/sched/cputime.c
+--- a/ack/kernel/sched/cputime.c
++++ b/ack/kernel/sched/cputime.c
+@@ -495,0 +496,5 @@
++	int ticks = 1;
++
++	trace_android_vh_account_process_tick_gran(user_tick, &ticks);
++	if (ticks <= 0)
++		return;
+@@ -502 +507 @@
+-		irqtime_account_process_tick(p, user_tick, 1);
++		irqtime_account_process_tick(p, user_tick, ticks);
+@@ -506 +511 @@
+-	cputime = TICK_NSEC;
++	cputime = (u64)TICK_NSEC * ticks;
+diff --git a/ack/kernel/sched/vendor_hooks.c b/ack/kernel/sched/vendor_hooks.c
+--- a/ack/kernel/sched/vendor_hooks.c
++++ b/ack/kernel/sched/vendor_hooks.c
+@@ -108,0 +109 @@
++EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_account_process_tick_gran);

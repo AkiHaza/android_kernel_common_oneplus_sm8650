@@ -1,0 +1,629 @@
+diff --git a/sched_assist/sa_balance.c b/sched_assist/sa_balance.c
+--- a/sched_assist/sa_balance.c
++++ b/sched_assist/sa_balance.c
+@@ -104 +104 @@
+-void migr_running_task_systrace(
++static void migr_running_task_systrace(
+@@ -126 +126 @@
+-void migr_running_rt_systrace(
++static void migr_running_rt_systrace(
+@@ -138 +138 @@
+-void migr_runnable_task_systrace(
++static void migr_runnable_task_systrace(
+@@ -160 +160 @@
+-__maybe_unused void runnable_time_systrace(
++static __maybe_unused void runnable_time_systrace(
+@@ -182 +182 @@
+-__maybe_unused void record_runnable_time_systrace(
++static __maybe_unused void record_runnable_time_systrace(
+@@ -204 +204 @@
+-__maybe_unused void record_exec_time_systrace(
++static __maybe_unused void record_exec_time_systrace(
+@@ -226 +226 @@
+-void runnable_time_rt_systrace(
++static __maybe_unused void runnable_time_rt_systrace(
+@@ -241 +241 @@
+-void newidle_migr_ux_systrace(
++static __maybe_unused void newidle_migr_ux_systrace(
+@@ -263 +263 @@
+-void oplus_loadbalance_systrace_print(
++static void oplus_loadbalance_systrace_print(
+@@ -488 +488 @@
+-const_debug unsigned int sysctl_sched_migration_cost	= 500000UL;
++static const unsigned int sa_migration_cost	= 500000UL;
+@@ -521,2 +521 @@
+-			(&p->se == cfs_rq_of(&p->se)->next ||
+-			 &p->se == cfs_rq_of(&p->se)->last))
++			&p->se == cfs_rq_of(&p->se)->next)
+@@ -525 +524 @@
+-	if (sysctl_sched_migration_cost == -1)
++	if (sa_migration_cost == -1)
+@@ -535 +534 @@
+-	if (sysctl_sched_migration_cost == 0)
++	if (sa_migration_cost == 0)
+@@ -540 +539 @@
+-	return delta < (s64)sysctl_sched_migration_cost;
++	return delta < (s64)sa_migration_cost;
+@@ -747,26 +745,0 @@
+-/*
+- * attach_task() -- attach the task detached by detach_task() to its new rq.
+- */
+-static void attach_task(struct rq *rq, struct task_struct *p)
+-{
+-	lockdep_assert_rq_held(rq);
+-
+-	WARN_ON(task_rq(p) != rq);
+-	activate_task(rq, p, ENQUEUE_NOCLOCK);
+-	check_preempt_curr(rq, p, 0);
+-}
+-
+-/*
+- * attach_one_task() -- attaches the task returned from detach_one_task() to
+- * its new rq.
+- */
+-static void attach_one_task(struct rq *rq, struct task_struct *p)
+-{
+-	struct rq_flags rf;
+-
+-	rq_lock(rq, &rf);
+-	update_rq_clock(rq);
+-	attach_task(rq, p);
+-	rq_unlock(rq, &rf);
+-}
+-
+@@ -776 +749 @@
+-bool test_task_ux_lb(struct task_struct *task)
++static bool test_task_ux_lb(struct task_struct *task)
+@@ -823 +796 @@
+-u64 get_threshold_time(enum threshold_type type)
++static u64 get_threshold_time(enum threshold_type type)
+@@ -878 +851 @@
+-bool task_is_on_runqueue(struct task_struct *tsk)
++static bool task_is_on_runqueue(struct task_struct *tsk)
+@@ -889 +862 @@
+-bool task_is_runnnig_on_cpu(struct task_struct *tsk)
++static bool task_is_runnnig_on_cpu(struct task_struct *tsk)
+@@ -900 +873 @@
+-bool task_is_runnable_on_runqueue(struct task_struct *tsk)
++static bool task_is_runnable_on_runqueue(struct task_struct *tsk)
+@@ -923 +896 @@
+-u64 __get_time(struct task_struct *tsk, bool time_sel)
++static u64 __get_time(struct task_struct *tsk, bool time_sel)
+@@ -1039 +1012 @@
+-u64 get_runnable_time(struct task_struct *tsk)
++static u64 get_runnable_time(struct task_struct *tsk)
+@@ -1044 +1017 @@
+-u64 get_running_time(struct task_struct *tsk)
++static u64 get_running_time(struct task_struct *tsk)
+@@ -1049 +1022 @@
+-bool ux_need_up_migration(struct task_struct *p, struct rq *rq)
++static bool ux_need_up_migration(struct task_struct *p, struct rq *rq)
+@@ -1196 +1169 @@
+-bool calc_order_idx(enum migr_type type,
++static bool calc_order_idx(enum migr_type type,
+@@ -1296 +1269 @@
+-int find_cpu_in_migration(struct task_struct *p,
++static int find_cpu_in_migration(struct task_struct *p,
+@@ -1414 +1387 @@
+-int oplus_kick_active_balance(struct rq *rq,
++static int oplus_kick_active_balance(struct rq *rq,
+@@ -1617 +1590 @@
+-bool is_task_on_pushable_task(struct rq *rq,
++static __maybe_unused bool is_task_on_pushable_task(struct rq *rq,
+@@ -1896 +1869 @@
+-u64 oplus_get_runnable_time_for_rt(int cpu, struct task_struct *p)
++static u64 oplus_get_runnable_time_for_rt(int cpu, struct task_struct *p)
+@@ -1904 +1877 @@
+-u64 oplus_get_runnable_time(int cpu, struct task_struct *p)
++static u64 oplus_get_runnable_time(int cpu, struct task_struct *p)
+@@ -1963 +1936 @@
+-		if (!task_is_runnable(task))
++		if (!sa_task_waiting(task))
+@@ -2154 +2127 @@
+-struct task_struct *pick_rt_boost_task(void)
++static __maybe_unused struct task_struct *pick_rt_boost_task(void)
+@@ -2207 +2180 @@
+-void release_rt_boost_task(void)
++static void release_rt_boost_task(void)
+@@ -2227 +2200 @@
+-bool rt_need_up_migration(struct task_struct *p, struct rq *rq)
++static bool rt_need_up_migration(struct task_struct *p, struct rq *rq)
+@@ -2879,3 +2852,3 @@
+-		util = max(util, READ_ONCE(cfs_rq->avg.util_est.enqueued));
+-
+-	return min_t(unsigned long, util, capacity_orig_of(cpu));
++		util = max(util, READ_ONCE(cfs_rq->avg.util_est));
++
++	return min_t(unsigned long, util, sa_cpu_capacity(cpu));
+@@ -2936 +2909 @@
+-		if (!task_is_runnable(task))
++		if (!sa_task_waiting(task))
+@@ -3529 +3502 @@
+-	if (this_rq->cfs.h_nr_running && !*pulled_task)
++	if (this_rq->cfs.h_nr_queued && !*pulled_task)
+@@ -3535 +3508 @@
+-	if (this_rq->nr_running != this_rq->cfs.h_nr_running)
++	if (this_rq->nr_running != this_rq->cfs.h_nr_queued)
+@@ -3591 +3564 @@
+-		"done=%d, nr_running=%d, h_nr_running=%d\n",
++		"done=%d, nr_running=%d, h_nr_queued=%d\n",
+@@ -3593 +3566 @@
+-		this_rq->nr_running, this_rq->cfs.h_nr_running);
++		this_rq->nr_running, this_rq->cfs.h_nr_queued);
+@@ -3620 +3593 @@
+-		total_capacity += capacity_orig_of(cpu);
++		total_capacity += sa_cpu_capacity(cpu);
+@@ -3637 +3610 @@
+-bool has_enough_capacity(int this_cpu)
++static bool has_enough_capacity(int this_cpu)
+@@ -3728 +3701 @@
+-	if (!READ_ONCE(rd->overload))
++	if (!get_rd_overloaded(rd))
+@@ -3742 +3715 @@
+-			"nr_running=%d, h_nr_running=%d, high_prio=%d "
++			"nr_running=%d, h_nr_queued=%d, high_prio=%d "
+@@ -3745,2 +3718,2 @@
+-		this_rq->nr_running, this_rq->cfs.h_nr_running,
+-		this_rq->nr_running != this_rq->cfs.h_nr_running,
++		this_rq->nr_running, this_rq->cfs.h_nr_queued,
++		this_rq->nr_running != this_rq->cfs.h_nr_queued,
+@@ -3804 +3777 @@
+-void oplus_newidle_balance(void *data, struct rq *this_rq,
++static __maybe_unused void oplus_newidle_balance(void *data, struct rq *this_rq,
+@@ -3860 +3833 @@
+-			"nr_running=%d, h_nr_running=%d\n",
++			"nr_running=%d, h_nr_queued=%d\n",
+@@ -3870 +3843 @@
+-			rq->nr_running, rq->cfs.h_nr_running);
++			rq->nr_running, rq->cfs.h_nr_queued);
+@@ -3984 +3957 @@
+-int dump_rt_boost_task(struct seq_file *m, void *v)
++static int dump_rt_boost_task(struct seq_file *m, void *v)
+@@ -4132 +4105 @@
+-struct proc_dir_entry *oplus_rt_boost_proc_init(
++static struct proc_dir_entry *oplus_rt_boost_proc_init(
+@@ -4138 +4111 @@
+-void oplus_rt_boost_proc_deinit(struct proc_dir_entry *pde)
++static void oplus_rt_boost_proc_deinit(struct proc_dir_entry *pde)
+@@ -4192 +4165 @@
+-struct proc_dir_entry *oplus_lb_enable_proc_init(
++static struct proc_dir_entry *oplus_lb_enable_proc_init(
+@@ -4198 +4171 @@
+-void oplus_lb_enable_proc_deinit(struct proc_dir_entry *pde)
++static void oplus_lb_enable_proc_deinit(struct proc_dir_entry *pde)
+@@ -4253 +4226 @@
+-struct proc_dir_entry *oplus_lb_stat_proc_init(
++static struct proc_dir_entry *oplus_lb_stat_proc_init(
+@@ -4259 +4232 @@
+-void oplus_lb_stat_proc_deinit(struct proc_dir_entry *pde)
++static void oplus_lb_stat_proc_deinit(struct proc_dir_entry *pde)
+@@ -4473 +4446 @@
+-				" available_idle=%d, nr_running=%d, h_nr_running=%d\n",
++				" available_idle=%d, nr_running=%d, h_nr_queued=%d\n",
+@@ -4478 +4451 @@
+-			cpu_rq(i)->nr_running, cpu_rq(i)->cfs.h_nr_running);
++			cpu_rq(i)->nr_running, cpu_rq(i)->cfs.h_nr_queued);
+diff --git a/sched_assist/sa_balance.h b/sched_assist/sa_balance.h
+--- a/sched_assist/sa_balance.h
++++ b/sched_assist/sa_balance.h
+@@ -10,0 +11,3 @@
++struct proc_dir_entry;
++void oplus_lb_proc_init(struct proc_dir_entry *pde);
++void oplus_lb_proc_deinit(struct proc_dir_entry *pde);
+diff --git a/sched_assist/sa_capacity.h b/sched_assist/sa_capacity.h
+new file mode 100644
+--- /dev/null
++++ b/sched_assist/sa_capacity.h
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _OPLUS_SA_CAPACITY_H_
++#define _OPLUS_SA_CAPACITY_H_
++
++unsigned long sa_cpu_capacity(int cpu);
++void sa_set_cpu_capacity(int cpu, unsigned long capacity);
++
++#endif
+diff --git a/sched_assist/sa_common.c b/sched_assist/sa_common.c
+--- a/sched_assist/sa_common.c
++++ b/sched_assist/sa_common.c
+@@ -393 +393 @@
+-bool task_is_runnable(struct task_struct *task)
++bool sa_task_waiting(struct task_struct *task)
+@@ -401 +401 @@
+-	return (task->on_rq && !task->on_cpu);
++	return task_on_rq_queued(task) && task_is_runnable(task) && !task->on_cpu;
+@@ -428,4 +427,0 @@
+-
+-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_PIPELINE)
+-extern bool oplus_pipeline_task_skip_ux_change(struct oplus_task_struct *ots, int *ux_state);
+-#endif
+@@ -687 +683,21 @@
+-void ux_state_systrace_c(unsigned int cpu, struct task_struct *p)
++/*
++ * WALT publishes the capacity after frequency limits and the Oplus ratio.
++ * Until its first update use the architecture capacity. A zero value is
++ * represented as one, like the fair runqueue capacity floor.
++ */
++static DEFINE_PER_CPU(unsigned long, sa_capacity);
++
++unsigned long sa_cpu_capacity(int cpu)
++{
++	unsigned long cap = READ_ONCE(per_cpu(sa_capacity, cpu));
++
++	return cap ?: arch_scale_cpu_capacity(cpu);
++}
++
++void sa_set_cpu_capacity(int cpu, unsigned long capacity)
++{
++	WRITE_ONCE(per_cpu(sa_capacity, cpu), max(capacity, 1UL));
++}
++EXPORT_SYMBOL_GPL(sa_set_cpu_capacity);
++
++static void ux_state_systrace_c(unsigned int cpu, struct task_struct *p)
+@@ -710 +726 @@
+-void ux_priority_systrace_c(unsigned int cpu, struct task_struct *t)
++static __maybe_unused void ux_priority_systrace_c(unsigned int cpu, struct task_struct *t)
+@@ -773 +789 @@
+-void sched_info_systrace_c(unsigned int cpu, struct task_struct *p)
++static void sched_info_systrace_c(unsigned int cpu, struct task_struct *p)
+@@ -778 +794 @@
+-	unsigned int cfs_running = cfs_rq->h_nr_running;
++	unsigned int cfs_running = cfs_rq->h_nr_runnable;
+@@ -823 +839 @@
+-void qs_info_systrace_c(unsigned int cpu, struct task_struct *p)
++static void qs_info_systrace_c(unsigned int cpu, struct task_struct *p)
+@@ -851 +867 @@
+-void sa_scene_systrace_c(void)
++static void sa_scene_systrace_c(void)
+@@ -996 +1012 @@
+-	return capacity_orig_of(cpu) <= ux_cputopo.sched_cls[0].capacity;
++	return sa_cpu_capacity(cpu) <= ux_cputopo.sched_cls[0].capacity;
+@@ -1742 +1758 @@
+-void sa_spread_systrace_c(void)
++static void sa_spread_systrace_c(void)
+@@ -1790 +1806,3 @@
+-	queue_ux_thread(rq, p, 1);
++	/* __activate_task() sets on_rq only after this hook. */
++	if (!p->se.sched_delayed)
++		queue_ux_thread(rq, p, 1);
+@@ -1816 +1834 @@
+-void tick_gran_state_systrace_c(unsigned int cpu, int tick_gran_state)
++static void tick_gran_state_systrace_c(unsigned int cpu, int tick_gran_state)
+@@ -1858 +1876 @@
+-void android_rvh_schedule_handler(void *unused, unsigned int sched_mode, struct task_struct *prev, struct task_struct *next, struct rq *rq)
++void android_rvh_schedule_handler(void *unused, struct task_struct *prev, struct task_struct *next, struct rq *rq)
+@@ -1971 +1989 @@
+-void sched_setaffinity_tracking(struct task_struct *task, const struct cpumask *in_mask)
++static void sched_setaffinity_tracking(struct task_struct *task, const struct cpumask *in_mask)
+@@ -2053,7 +2071 @@
+-static inline void update_load_set(struct load_weight *lw, unsigned long w)
+-{
+-	lw->weight = w;
+-	lw->inv_weight = 0;
+-}
+-
+-void android_vh_reweight_entity_handler(void *unused, struct sched_entity *se)
++void android_vh_reweight_entity_handler(void *unused, struct sched_entity *se, unsigned long *weight)
+@@ -2079,2 +2091,2 @@
+-			se->load.weight, scale_load(MAX_SHARES));
+-		if (group_weight == se->load.weight)
++			*weight, scale_load(MAX_SHARES));
++		if (group_weight == *weight)
+@@ -2084,6 +2096,6 @@
+-				scale_load_down(se->load.weight), scale_load_down(group_weight));
+-
+-		update_load_set(&se->load, group_weight);
+-	}
+-}
+-#endif
++				scale_load_down(*weight), scale_load_down(group_weight));
++
++		*weight = group_weight;
++	}
++}
++#endif
+diff --git a/sched_assist/sa_common.h b/sched_assist/sa_common.h
+--- a/sched_assist/sa_common.h
++++ b/sched_assist/sa_common.h
+@@ -23,0 +24 @@
++#include "sa_capacity.h"
+@@ -661 +662,3 @@
+-bool task_is_runnable(struct task_struct *task);
++void dump_oplus_cpu_array(void);
++
++bool sa_task_waiting(struct task_struct *task);
+@@ -719 +722 @@
+-void android_rvh_schedule_handler(void *unused, unsigned int sched_mode, struct task_struct *prev, struct task_struct *next, struct rq *rq);
++void android_rvh_schedule_handler(void *unused, struct task_struct *prev, struct task_struct *next, struct rq *rq);
+@@ -739 +742 @@
+-void android_vh_reweight_entity_handler(void *unused, struct sched_entity *se);
++void android_vh_reweight_entity_handler(void *unused, struct sched_entity *se, unsigned long *weight);
+diff --git a/sched_assist/sa_ddl.c b/sched_assist/sa_ddl.c
+--- a/sched_assist/sa_ddl.c
++++ b/sched_assist/sa_ddl.c
+@@ -288,0 +289,4 @@
++		/* EEVDF can retain a sleeper in the tree until its lag decays. */
++		if (!ots->task || !task_is_runnable(ots->task) || task_rq(ots->task) != rq)
++			continue;
++
+@@ -309 +313 @@
+-void update_ddl_hit_history(struct task_struct *p)
++static void update_ddl_hit_history(struct task_struct *p)
+@@ -401 +405,2 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		if (strscpy(opt_str[cnt], token, sizeof(opt_str[cnt])) < 0)
++			return -E2BIG;
+diff --git a/sched_assist/sa_fair.c b/sched_assist/sa_fair.c
+--- a/sched_assist/sa_fair.c
++++ b/sched_assist/sa_fair.c
+@@ -193 +193 @@
+-	capacity = capacity_orig_of(dst_cpu);
++	capacity = sa_cpu_capacity(dst_cpu);
+@@ -298 +298 @@
+-int get_topology_cluster_id(int cpu)
++static int get_topology_cluster_id(int cpu)
+@@ -364,3 +364 @@
+-	struct util_est ue = READ_ONCE(p->se.avg.util_est);
+-
+-	return max(ue.ewma, (ue.enqueued & ~UTIL_AVG_UNCHANGED));
++	return READ_ONCE(p->se.avg.util_est) & ~UTIL_AVG_UNCHANGED;
+@@ -392 +390 @@
+-		util_est = READ_ONCE(cfs_rq->avg.util_est.enqueued);
++		util_est = READ_ONCE(cfs_rq->avg.util_est);
+@@ -396 +394 @@
+-		 * to any cpu_rq(cpu)->cfs.avg.util_est.enqueued.
++		 * to any cpu_rq(cpu)->cfs.avg.util_est.
+@@ -428,3 +426,18 @@
+-	return min(util, capacity_orig_of(cpu));
+-}
+-
++	return min(util, sa_cpu_capacity(cpu));
++}
++
++
++static inline unsigned long sa_util_cfs(int cpu)
++{
++	struct cfs_rq *cfs_rq;
++	unsigned int util = 0;
++
++	cfs_rq = &cpu_rq(cpu)->cfs;
++	util = READ_ONCE(cfs_rq->avg.util_avg);
++
++	if (sched_feat(UTIL_EST))
++		util = max_t(unsigned long, util,
++					READ_ONCE(cfs_rq->avg.util_est));
++
++	return util;
++}
+@@ -436 +449 @@
+-		return cpu_util_cfs(cpu);
++		return min(sa_util_cfs(cpu), arch_scale_cpu_capacity(cpu));
+@@ -448 +461 @@
+-	return max_t(long, capacity_orig_of(cpu) - cpu_util_without(cpu, p), 0);
++	return max_t(long, (long)sa_cpu_capacity(cpu) - (long)cpu_util_without(cpu, p), 0);
+@@ -456,11 +469 @@
+-	struct cfs_rq *cfs_rq;
+-	unsigned int util = 0;
+-
+-	cfs_rq = &cpu_rq(cpu)->cfs;
+-	util = READ_ONCE(cfs_rq->avg.util_avg);
+-
+-	if (sched_feat(UTIL_EST))
+-		util = max_t(unsigned long, util,
+-					READ_ONCE(cfs_rq->avg.util_est.enqueued));
+-
+-	return min_t(unsigned long, util, capacity_orig_of(cpu));
++	return min(sa_util_cfs(cpu), sa_cpu_capacity(cpu));
+@@ -756 +759 @@
+-int is_audio_scene(void)
++static __maybe_unused int is_audio_scene(void)
+@@ -761 +763,0 @@
+-extern void set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se);
+@@ -791 +793 @@
+-		if (unlikely(!test_task_ux(temp))) {
++		if (unlikely(!task_is_runnable(temp) || !test_task_ux(temp))) {
+@@ -852 +854 @@
+-enum hrtimer_restart no_preempt_resched(struct hrtimer *timer)
++static __maybe_unused enum hrtimer_restart no_preempt_resched(struct hrtimer *timer)
+@@ -1166 +1168 @@
+-void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int initial, u64 *vruntime)
++void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int flags, u64 *vruntime)
+@@ -1169,15 +1171,16 @@
+-	unsigned long thresh = sysctl_sched_latency;
+-
+-	if (entity_is_task(se))
+-		return;
+-
+-	if (se->my_q && se->my_q->idle > 0)
+-		return;
+-
+-	if (initial)
+-		return;
+-
+-	if (sched_feat(GENTLE_FAIR_SLEEPERS))
+-		thresh >>= 2;
+-
+-	*vruntime += thresh;
++	u64 floor, delta;
++
++	if (entity_is_task(se) || (se->my_q && se->my_q->idle > 0) ||
++	    !(flags & ENQUEUE_WAKEUP) || (flags & ENQUEUE_INITIAL) ||
++	    se->sched_delayed || se->rel_deadline)
++		return;
++
++	/* The 6.1 gentle sleeper floor was V - latency/2 + latency/4.
++	 * In 6.18 the hook sees V after placement and deadline assignment.
++	 */
++	floor = *vruntime - (READ_ONCE(sysctl_sched_latency) >> 2);
++	if ((s64)(floor - se->vruntime) > 0) {
++		delta = floor - se->vruntime;
++		se->vruntime += delta;
++		se->deadline += delta;
++	}
+@@ -1313 +1316 @@
+-			set_next_entity(cfs_rq, *se);
++			set_next_entity(cfs_rq, *se, true);
+diff --git a/sched_assist/sa_fair.h b/sched_assist/sa_fair.h
+--- a/sched_assist/sa_fair.h
++++ b/sched_assist/sa_fair.h
+@@ -79 +79 @@
+-void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int initial, u64 *vruntime);
++void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int flags, u64 *vruntime);
+diff --git a/sched_assist/sa_group.c b/sched_assist/sa_group.c
+--- a/sched_assist/sa_group.c
++++ b/sched_assist/sa_group.c
+@@ -16,5 +15,0 @@
+-
+-static struct task_group *css_tg(struct cgroup_subsys_state *css)
+-{
+-	return css ? container_of(css, struct task_group, css) : NULL;
+-}
+@@ -132 +127 @@
+-void oplus_update_ddl_tasks(struct cgroup_subsys_state *css, struct css_tg_map *map)
++static void oplus_update_ddl_tasks(struct cgroup_subsys_state *css, struct css_tg_map *map)
+@@ -348 +343 @@
+-void oplus_update_ddl_tasks(struct cgroup_subsys_state *css, struct css_tg_map *map)
++static void oplus_update_ddl_tasks(struct cgroup_subsys_state *css, struct css_tg_map *map)
+@@ -368 +363 @@
+-void save_oplus_sg_info(struct css_tg_map *map)
++static void save_oplus_sg_info(struct css_tg_map *map)
+diff --git a/sched_assist/sa_oemdata.c b/sched_assist/sa_oemdata.c
+--- a/sched_assist/sa_oemdata.c
++++ b/sched_assist/sa_oemdata.c
+@@ -48 +48 @@
+-void android_vh_dup_task_struct_handler(void *unused,
++static void android_vh_dup_task_struct_handler(void *unused,
+@@ -78 +78 @@
+-void android_vh_free_task_handler(void *unused, struct task_struct *tsk)
++static void android_vh_free_task_handler(void *unused, struct task_struct *tsk)
+diff --git a/sched_assist/sa_pipeline.c b/sched_assist/sa_pipeline.c
+--- a/sched_assist/sa_pipeline.c
++++ b/sched_assist/sa_pipeline.c
+@@ -729 +729 @@
+-	struct cpufreq_policy policy;
++	struct cpufreq_policy *policy;
+@@ -742 +742,2 @@
+-			if (cpufreq_get_policy(&policy, i))
++			policy = cpufreq_cpu_get(i);
++			if (!policy)
+@@ -745 +746 @@
+-			for_each_cpu(j, policy.related_cpus)
++			for_each_cpu(j, policy->related_cpus)
+@@ -748 +749,2 @@
+-			cpu = policy.cpu;
++			cpu = READ_ONCE(policy->cpu);
++			cpufreq_cpu_put(policy);
+@@ -766,4 +768,6 @@
+-		struct cpufreq_policy policy;
+-		if (!cpufreq_get_policy(&policy, nr_cpu_ids - 1)) {
+-			prime_cpu_num = nr_cpu_ids - policy.cpu;
+-		}
++		struct cpufreq_policy *policy;
++		policy = cpufreq_cpu_get(nr_cpu_ids - 1);
++		if (!policy)
++			return;
++		prime_cpu_num = cpumask_weight(policy->related_cpus);
++		cpufreq_cpu_put(policy);
+diff --git a/sched_assist/sa_pipeline.h b/sched_assist/sa_pipeline.h
+--- a/sched_assist/sa_pipeline.h
++++ b/sched_assist/sa_pipeline.h
+@@ -8,0 +9,2 @@
++struct oplus_task_struct;
++bool oplus_pipeline_task_skip_ux_change(struct oplus_task_struct *ots, int *ux_state);
+diff --git a/sched_assist/sa_priority.c b/sched_assist/sa_priority.c
+--- a/sched_assist/sa_priority.c
++++ b/sched_assist/sa_priority.c
+@@ -304 +304 @@
+-u64 prio_nice_to_vruntime(int ux_priority, int ux_nice)
++static u64 prio_nice_to_vruntime(int ux_priority, int ux_nice)
+@@ -398 +398 @@
+-bool update_ux_vruntime(struct oplus_rq *orq, struct oplus_task_struct *ots, int new_prio, int new_nice)
++static bool update_ux_vruntime(struct oplus_rq *orq, struct oplus_task_struct *ots, int new_prio, int new_nice)
+@@ -661 +661 @@
+-void android_vh_sched_stat_runtime_handler(void *unused, struct task_struct *task, u64 delta_exec, u64 vruntime)
++void android_vh_sched_stat_runtime_handler(void *unused, struct task_struct *task, u64 delta_exec)
+@@ -740 +740 @@
+-			min_vruntime = task->se.cfs_rq->min_vruntime;
++			min_vruntime = task->se.cfs_rq->zero_vruntime;
+@@ -761 +761,9 @@
+-			task->se.vruntime = task->se.cfs_rq->min_vruntime + ots->cfs_delta;
++			struct sched_entity *se = &task->se;
++			u64 target = se->cfs_rq->zero_vruntime + ots->cfs_delta;
++			u64 delta = target - se->vruntime;
++
++			if (se == se->cfs_rq->curr && !se->sched_delayed && !se->rel_deadline) {
++				se->vruntime = target;
++				se->deadline += delta;
++				se->vprot += delta;
++			}
+diff --git a/sched_assist/sa_priority.h b/sched_assist/sa_priority.h
+--- a/sched_assist/sa_priority.h
++++ b/sched_assist/sa_priority.h
+@@ -41 +41 @@
+-void android_vh_sched_stat_runtime_handler(void *unused, struct task_struct *task, u64 delta_exec, u64 vruntime);
++void android_vh_sched_stat_runtime_handler(void *unused, struct task_struct *task, u64 delta_exec);
+diff --git a/sched_assist/sa_sysfs.c b/sched_assist/sa_sysfs.c
+--- a/sched_assist/sa_sysfs.c
++++ b/sched_assist/sa_sysfs.c
+@@ -350 +350,2 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		if (strscpy(opt_str[cnt], token, sizeof(opt_str[cnt])) < 0)
++			return -E2BIG;
+@@ -752 +753 @@
+-bool is_kthread(struct task_struct *tsk)
++static bool is_kthread(struct task_struct *tsk)
+@@ -780 +781,2 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		if (strscpy(opt_str[cnt], token, sizeof(opt_str[cnt])) < 0)
++			return -E2BIG;
+@@ -882 +884,2 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		if (strscpy(opt_str[cnt], token, sizeof(opt_str[cnt])) < 0)
++			return -E2BIG;
+@@ -986 +989,2 @@
+-		strlcpy(in_str[cnt], token, sizeof(in_str[cnt]));
++		if (strscpy(in_str[cnt], token, sizeof(in_str[cnt])) < 0)
++			return -E2BIG;
+@@ -1282,4 +1285,0 @@
+-#if IS_ENABLED(CONFIG_OPLUS_FEATURE_LOADBALANCE)
+-extern void oplus_lb_proc_init(struct proc_dir_entry *pde);
+-extern void oplus_lb_proc_deinit(struct proc_dir_entry *pde);
+-#endif
+diff --git a/sched_assist/sched_assist.c b/sched_assist/sched_assist.c
+--- a/sched_assist/sched_assist.c
++++ b/sched_assist/sched_assist.c
+@@ -17 +17 @@
+-#include <linux/kprobes.h>
++#include <linux/profile.h>
+@@ -173,23 +172,0 @@
+-typedef int (*profile_event_register_t)(enum profile_type type,
+-		struct notifier_block *n);
+-profile_event_register_t  _profile_event_register;
+-
+-int detect_symbol(void)
+-{
+-	int ret;
+-	static struct kprobe kp = {
+-		.symbol_name = "profile_event_register"
+-	};
+-
+-	ret = register_kprobe(&kp);
+-	if (ret < 0) {
+-		pr_warn("register  failed\n");
+-		return ret;
+-	}
+-	_profile_event_register = (profile_event_register_t)kp.addr;
+-	pr_info("_profile_event_register:%ps\n", _profile_event_register);
+-	unregister_kprobe(&kp);
+-
+-	return 0;
+-}
+-
+@@ -230,4 +207,3 @@
+-	detect_symbol();
+-	if (_profile_event_register)
+-		/* register a notifier to monitor task exit */
+-		(*_profile_event_register)(PROFILE_TASK_EXIT, &process_exit_notifier_block);
++	ret = profile_event_register(PROFILE_TASK_EXIT, &process_exit_notifier_block);
++	if (ret)
++		return ret;
