@@ -1,0 +1,42 @@
+# kernel/manifest 144e13a87fc59365452c1630c9bdec7dbbeef50c
+# kernel/superproject 5407dcf1f247e8096bcc2438fffbac636915e97d
+# path commit remote-project [sparse directories ...]
+build/kernel bad99d6707af2ca1c4c444535e07d884bfcf6561 aosp/kernel/build
+common 9a2b741e393318774a1b39b2dbc293e0415e9219 aosp/kernel/common
+external/argp-standalone 29ae3b2a652d911463989a0274581553ae210bec aosp/platform/external/argp-standalone
+external/avb 514f55780226bd2832b13442e7d59966153c1283 aosp/platform/external/avb
+external/bazel-contrib-bazel_features b0305957ee55fc3c2401ec3f2fe476276e350904 aosp/platform/external/bazel-contrib-bazel_features
+external/bazel-contrib-rules_devicetree 1664374016a47b392b1a16df5d460479975c3998 aosp/platform/external/bazel-contrib-rules_devicetree
+external/bazel-contrib-supply-chain 23bc331c0a9874dad8a49bcf4fc518613f64c3e1 aosp/platform/external/bazel-contrib-supply-chain
+external/bazel-skylib dd13671f0fd8fb53f513e03d56e037a0d88a114f aosp/platform/external/bazel-skylib
+external/bazelbuild-bazel-central-registry 37c7fdc1ef273e518f1ded9495c5fc3afc2dabe9 aosp/platform/external/bazelbuild-bazel-central-registry
+external/bazelbuild-platforms 3898a9b2e50a74bfb160dc4f0bf1272ec069ec4a aosp/platform/external/bazelbuild-platforms
+external/bazelbuild-rules_cc 404dee97d87af768861d6132d50ff2d05764a330 aosp/platform/external/bazelbuild-rules_cc
+external/bazelbuild-rules_license 299fc8d0c4b73b8b02a13e85bb147a1cc68d54e2 aosp/platform/external/bazelbuild-rules_license
+external/bazelbuild-rules_pkg dfa24037af2af74ccbe49c71239bf3e1f57e165c aosp/platform/external/bazelbuild-rules_pkg
+external/bazelbuild-rules_python 69d171976d1e64086fc4eaedea0742acf2b431ac aosp/platform/external/bazelbuild-rules_python
+external/bazelbuild-rules_rust 4d485a2924e0fe6d4f6e476fbab76b5dd6d70428 aosp/platform/external/bazelbuild-rules_rust
+external/bazelbuild-rules_shell c4e9ac5cc4bcaf43c98deade100a1ab2651ead35 aosp/platform/external/bazelbuild-rules_shell
+external/dtc fd833bcd3f76d47829dbc923bc11637972fed600 aosp/platform/external/dtc
+external/dwarves d884153887ce06fec729061016f7a0b412f08fc6 aosp/platform/external/dwarves
+external/kmod 720e028e1c864ccfb61b2befad2c38f3f511cf86 aosp/platform/external/kmod
+external/libcap 6c0cfcad103ffa9fa0feb570644ac925b7ae944c aosp/platform/external/libcap
+external/libcap-ng 1ee5524f0bfcbbf9c6e4bc7c6aa2181e902f5d79 aosp/platform/external/libcap-ng
+external/lz4 1370096b77602666f8e1f2550aaa489b6867939a aosp/platform/external/lz4
+external/obstack d4e6bd505ba5868e89d00cf1613f1629e31c15cb aosp/platform/external/obstack
+external/pigz 9bc9fa17d499ddde88b77820f6d063e16c0cdd42 aosp/platform/external/pigz
+external/python/absl-py a63f315f9cc96721e6b78e2ca93a562d9ee913a3 aosp/platform/external/python/absl-py
+external/toybox 7c1c6410fe50cd5b5b1c1d4690a43b15ad80df86 aosp/platform/external/toybox
+external/zlib ba77121a327c13eb7a446cde5997df1453a87355 aosp/platform/external/zlib
+external/zopfli a2eb9ba9578db4a4a0c86234483f13d9cd3ce93b aosp/platform/external/zopfli
+external/zstd b000196fb5a7988dd038b4b856ab6be0f91c1f9e aosp/platform/external/zstd
+prebuilts/build-tools e25d4821f50af3f6e0b87d7751dfd27037445fe5 aosp/platform/prebuilts/build-tools common linux-x86 linux_musl-x86 path sysroots
+prebuilts/clang-tools 4155cb466dcd9b53c6f873829c53aa6f905449dd aosp/platform/prebuilts/clang-tools linux-x86
+prebuilts/clang/host/linux-x86 4a7d0a5e443c27d8f68fbd46abfab464e1355a69 aosp/platform/prebuilts/clang/host/linux-x86 clang-r596125 kleaf
+prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 b1d5a0acb5df6aed7db41faedd5ff06496df6141 aosp/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8
+prebuilts/kernel-build-tools 78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4 aosp/kernel/prebuilts/build-tools bazel linux_musl-x86 sysroots
+prebuilts/ndk-r27 86613fbdf16e5d1528ea2015d8ee00c29cc747ae aosp/toolchain/prebuilts/ndk/r27 toolchains/llvm/prebuilt/linux-x86_64/sysroot
+prebuilts/rust-toolchain/linux-x86 bd37566402c8fca6bededdd4932cd33cc4baa3ab aosp/platform/prebuilts/rust-toolchain/linux-x86 1.91.1.p5
+soc-repo d08fc445800a9ed9466ffed45620a3e69cb43e36 clo/kernel/qcom.git
+build/bazel_common_rules 17ed69d097b3ea08d86ee93d3c898f9b9cc304b4 clo/kernel_platform/build/bazel_common_rules.git
+qcom/opensource/devicetree 0e8fa33bcdcc121faa9b1160673031a1b586a5f3 clo/platform/vendor/qcom-opensource/devicetree.git

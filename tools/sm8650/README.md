@@ -1,0 +1,25 @@
+# 在 WSL 准备一加 12 的 ACK 6.18 工作区
+
+在现有工作分支的根目录运行。将独立的集成目录放在 WSL 的 Linux 文件系统，构建前检查虚拟磁盘所在的 Windows 卷余量。默认验证只读，只有 `--sync` 会获取源码和创建链接。
+
+```sh
+root="$HOME/OP12-6.18/ack618"
+# 将 https_proxy 预先设为 WSL 可访问的 HTTP 代理。
+python3 tools/sm8650/workspace.py "$root" --sync
+python3 tools/sm8650/workspace.py "$root"
+cd "$root"
+tools/bazel --host_jvm_args=-Xmx1050m --host_jvm_args=-XX:ActiveProcessorCount=2 query //common:kernel_aarch64
+```
+
+- 需要 Python 3、Git 和支持符号链接的文件系统。脚本不安装系统包，不写全局 Git 设置，不修改已检出的版本或清理已有改动。下载中断后重跑同一命令，可复用已完成的仓库。单个未完成的 pack 可能需要重传。
+- [锁定清单](sources.lock) 中的 AOSP 项目取自 [官方 superproject](https://android.googlesource.com/kernel/superproject/+/5407dcf1f247e8096bcc2438fffbac636915e97d/)，路径和仓库名来自 [原 manifest](https://android.googlesource.com/kernel/manifest/+/144e13a87fc59365452c1630c9bdec7dbbeef50c/default.xml)。只同步所用项目。大仓库按末尾列出的目录使用 Git cone 模式稀疏检出，包含这些目录上层的文件。
+- CodeLinaro 的 SoC、Bazel 规则和设备树采用 [同平台参考的固定点](https://github.com/ninthcj/SM8650-houji/blob/8b3804eeb81ff9fb5e3ffe1d811d5f5088ae8ff1/patches-soc-repo/README.md)。保持上游源码原样。这里只挂接官方 Kleaf 入口及 common 时间戳目录。没有引入参考项目的设备裁剪、全局编译开关或设备镜像。
+- 构建工具随源码提供。Kleaf 默认禁用额外网络下载。核对 `common/bazel/constants.scl`，应选择 r596125 与 Rust 1.91.1.p5。使用 `//common:kernel_aarch64`，单独的 16K 目标不在本次范围内。
+- [首阶段模块对照](../../docs/sm8650/early.md) 使用原厂 6.1 的一加模块仓库和可选 MSM 参考树。它们用于审查设备差异，保留在集成目录外。
+
+使用 `--manifest` 将校验通过的项目及精确版本输出为 Kleaf 的 SCM 元数据。例如在工作分支根目录运行以下命令，构建时传入 `--repo_manifest="$root:$root/out/sm8650.xml"`。XML 不描述稀疏目录，复现下载时仍以 sources.lock 为准。
+
+```sh
+mkdir -p "$root/out"
+python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
+```
