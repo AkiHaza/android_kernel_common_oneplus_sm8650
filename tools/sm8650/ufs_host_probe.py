@@ -100,7 +100,7 @@ def stage(tmp, args):
     }
 
 
-def flags_for(args, tmp, cache, device):
+def flags_for(args, tmp, cache, device, *, diagnostic_headers=None):
     cfg = (args.msm61 / "arch/arm64/configs/vendor/pineapple_GKI.config").read_text().splitlines()
     actual = (device / "pineapple_ufs_config/out_dir/include/config/auto.conf").read_text().splitlines()
     require({"CONFIG_QTEE_SHM_BRIDGE=y", "CONFIG_QCOM_SCM=m", "CONFIG_PHY_QCOM_UFS=m",
@@ -121,7 +121,7 @@ def flags_for(args, tmp, cache, device):
             source(args, TME / "Makefile").decode().splitlines(), "QMP objects changed")
     pkg = args.root / "device/oneplus/sm8650"
     inc = [tmp / "include", tmp / HOST, tmp / HOST / "vendor", pkg / "io_include",
-           pkg / "overlay", tmp / "diag/include"]
+           pkg / "overlay", diagnostic_headers or tmp / "diag/include"]
     return (["-DMODULE", *["-I" + str(p) for p in inc]] +
             cached_flags(cache, "init/.main.o.cmd") + profile(args, cache) +
             ["-DCONFIG_" + name + "_MODULE=1" for name in extras] +
