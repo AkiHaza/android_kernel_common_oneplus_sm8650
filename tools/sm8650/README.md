@@ -23,3 +23,5 @@ tools/bazel --host_jvm_args=-Xmx1050m --host_jvm_args=-XX:ActiveProcessorCount=2
 mkdir -p "$root/out"
 python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 ```
+
+首批外置模块的合并构建、源码补丁和导入 CRC 校验见 [Gunyah 基础模块](../../docs/sm8650/gunyah.md)。

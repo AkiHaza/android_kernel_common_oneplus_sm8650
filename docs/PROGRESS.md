@@ -22,3 +22,20 @@
 ## 2027-01-01 · 首阶段构建来源
 
 [60816e08a](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/60816e08a3eca4665d73afa8b1f32bf2fff3f327) 为 144 个 EX01 首阶段模块建立[来源对照](sm8650/early.md)。静态分析命中 81 个高通 DDK 声明、36 个一加声明、10 个高通源文件和 17 个旧 MSM Makefile 声明。脚本复跑逐字节一致，全部引用的路径及行号已核对。该批未编译、未操作设备、未使用子代理。优先复核 UFS 的条件对象与其他板型的选件，保留原始名称和加载顺序。
+
+## 2027-01-01 · 固定构建环境
+
+[0543d7659](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/0543d7659d5a0d2f39e73275312c6e4549fc4bc8) 增加 [WSL 同步和复现入口](../tools/sm8650/README.md)。36 个 Android 项目按 superproject 固定，另有 3 个高通项目。全部检出后验证 SHA、稀疏目录、链接及 SCM 清单。Bazel 8.7.0、Clang 和 LLD 22.0.2、Rust 1.91.1.p5 可运行。Kleaf 离线查询和依赖分析通过。未使用子代理。未操作手机。
+
+## 2027-01-01 · GKI 和 Gunyah 首批产物
+
+[b2ca2ee46](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/b2ca2ee4666f4f84b7455e1da565eb782f8038cc) 接入 ARM64、doorbell、消息队列三个 Pineapple DDK 模块。审核重点为 gh_msgq_alloc_entry 的文件内可见性、SCM 元数据及与 ACK 的接口边界。详见[构建、修正和验证](sm8650/gunyah.md)。本批未使用子代理。
+
+| 检查 | 结果 |
+|---|---|
+| 首次联合构建 | 4 KiB ACK 6.18.70 内核和严格 KMI 清单检查通过，gh_msgq 缺失函数原型导致整次请求失败 |
+| 增量重试 | 两个顶层目标通过，内核三份主要产物的时间戳和摘要保持一致。累计一次内核全编、一次模块增量 |
+| 三个基础模块 | 53 条导入 CRC 全部匹配，23 个导出与源码一致。均未签名，需验证正式加载策略 |
+| 一加 12 启动 | 尚缺完整平台、板级模块和 CN01 只读证据。未生成可刷镜像，设备写入 0 次 |
+
+下一步检查 gh_rm_drv、WALT 和早期存储路径。保留共用 GKI 和增量缓存。仍需实机验证固件接口、回调类型、启动和日用功能。
