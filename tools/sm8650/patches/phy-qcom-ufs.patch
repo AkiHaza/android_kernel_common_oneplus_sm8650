@@ -1,0 +1,152 @@
+diff --git a/drivers/phy/qualcomm/phy-qcom-ufs.c b/drivers/phy/qualcomm/phy-qcom-ufs.c
+--- a/drivers/phy/qualcomm/phy-qcom-ufs.c
++++ b/drivers/phy/qualcomm/phy-qcom-ufs.c
+@@ -148,4 +148,9 @@
+-	int n;
+-
+-	n = of_property_count_elems_of_size(np,
+-			"qcom,ufs-phy-bsp-tuning", sizeof(u32));
++	const char *prop = "qcom,ufs-phy-bsp-tuning";
++	struct phy_tuning_entry *entries;
++	int n, ret;
++
++	if (!of_property_present(np, prop))
++		return 0;
++
++	static_assert(sizeof(*entries) == 3 * sizeof(u32));
++	n = of_property_count_u32_elems(np, prop);
+@@ -155,2 +160,2 @@
+-	common_cfg->tuning.entries = devm_kzalloc(dev, n, GFP_KERNEL);
+-	if (!common_cfg->tuning.entries)
++	entries = devm_kcalloc(dev, n / 3, sizeof(*entries), GFP_KERNEL);
++	if (!entries)
+@@ -158,0 +164,5 @@
++	ret = of_property_read_u32_array(np, prop, (u32 *)entries, n);
++	if (ret)
++		return ret;
++
++	common_cfg->tuning.entries = entries;
+@@ -160,2 +169,0 @@
+-	of_property_read_u32_array(np, "qcom,ufs-phy-bsp-tuning",
+-		(u32 *)common_cfg->tuning.entries, n);
+@@ -189,0 +198,30 @@
++	if (of_property_read_u32(dev->of_node, "lanes-per-direction",
++				 &common_cfg->lanes_per_direction))
++		common_cfg->lanes_per_direction =
++			UFS_PHY_DEFAULT_LANES_PER_DIRECTION;
++
++	err = ufs_qcom_phy_parse_bsp_tuning(pdev, common_cfg);
++	if (err) {
++		dev_err(dev, "Failed to read UFS PHY tuning: %d\n", err);
++		return NULL;
++	}
++
++	/*
++	 * UFS PHY power management is managed by its parent (UFS host
++	 * controller) hence set the no runtime PM callbacks flag
++	 * on UFS PHY device to avoid any accidental attempt to call the
++	 * PM callbacks for PHY device.
++	 */
++	pm_runtime_no_callbacks(&generic_phy->dev);
++
++	common_cfg->phy_spec_ops = phy_spec_ops;
++	common_cfg->dev = dev;
++
++	/*
++	 * Init PHY register domain list. We use it to manage the memory space which be used
++	 * to save UFS PHY register value.
++	 */
++	INIT_LIST_HEAD(&common_cfg->regs_list_head);
++
++	/* A consumer may request the PHY as soon as it is registered. */
++	phy_set_drvdata(generic_phy, common_cfg);
+@@ -194,28 +232,2 @@
+-		goto out;
+-	}
+-
+-	if (of_property_read_u32(dev->of_node, "lanes-per-direction",
+-				 &common_cfg->lanes_per_direction))
+-		common_cfg->lanes_per_direction =
+-			UFS_PHY_DEFAULT_LANES_PER_DIRECTION;
+-
+-	err = ufs_qcom_phy_parse_bsp_tuning(pdev, common_cfg);
+-	if (err)
+-		dev_dbg(dev, "%s: parse failed %d\n", __func__, err);
+-
+-	/*
+-	 * UFS PHY power management is managed by its parent (UFS host
+-	 * controller) hence set the no runtime PM callbacks flag
+-	 * on UFS PHY device to avoid any accidental attempt to call the
+-	 * PM callbacks for PHY device.
+-	 */
+-	pm_runtime_no_callbacks(&generic_phy->dev);
+-
+-	common_cfg->phy_spec_ops = phy_spec_ops;
+-	common_cfg->dev = dev;
+-
+-	/*
+-	 * Init PHY register domain list. We use it to manage the memory space which be used
+-	 * to save UFS PHY register value.
+-	 */
+-	INIT_LIST_HEAD(&common_cfg->regs_list_head);
++		return NULL;
++	}
+@@ -365 +377 @@
+-		if (!of_parse_phandle(dev->of_node, prop_name, 0)) {
++		if (!of_property_present(dev->of_node, prop_name)) {
+@@ -374,0 +387 @@
++		vreg->reg = NULL;
+@@ -445 +458,2 @@
+-	ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vddp_ref_clk,
++	/* Missing optional rails are fine. A declared provider may defer. */
++	err = ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vddp_ref_clk,
+@@ -447,10 +461,17 @@
+-
+-	ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vdd_phy_gdsc,
+-			       "vdd-phy-gdsc");
+-
+-	ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vdda_qref,
+-			       "vdda-qref");
+-
+-	ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vdda_refgen,
+-			       "vdda-refgen");
+-
++	if (err && err != -ENODATA)
++		return err;
++
++	err = ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vdd_phy_gdsc,
++				     "vdd-phy-gdsc");
++	if (err && err != -ENODATA)
++		return err;
++
++	err = ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vdda_qref,
++				     "vdda-qref");
++	if (err && err != -ENODATA)
++		return err;
++
++	err = ufs_qcom_phy_init_vreg(phy_common->dev, &phy_common->vdda_refgen,
++				     "vdda-refgen");
++	if (err == -ENODATA)
++		err = 0;
+@@ -860,0 +882 @@
++	bool gdsc_was_on = phy_common->vdd_phy_gdsc.enabled;
+@@ -877 +899 @@
+-			goto out;
++			goto out_disable_gdsc;
+@@ -886 +908 @@
+-			goto out;
++			goto out_disable_qref;
+@@ -894 +916 @@
+-		goto out;
++		goto out_disable_refgen;
+@@ -940,0 +963 @@
++	phy_common->phy_spec_ops->power_control(phy_common, false);
+@@ -941,0 +965,8 @@
++out_disable_refgen:
++	ufs_qcom_phy_disable_vreg(dev, &phy_common->vdda_refgen);
++out_disable_qref:
++	ufs_qcom_phy_disable_vreg(dev, &phy_common->vdda_qref);
++out_disable_gdsc:
++	/* The Pineapple GDSC stays on across normal PHY power cycles. */
++	if (!gdsc_was_on)
++		ufs_qcom_phy_disable_vreg(dev, &phy_common->vdd_phy_gdsc);

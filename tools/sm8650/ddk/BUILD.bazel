@@ -402,3 +402,47 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+ddk_config(
+    name = "pineapple_ufs_config",
+    kernel_build = _GKI,
+    kconfigs = ["Kconfig.ufs"],
+    defconfig = "ufs_defconfig",
+    deps = [":pineapple_io_config"],
+)
+
+ddk_headers(
+    name = "ufs_phy_headers",
+    hdrs = [
+        "adapt/phy/phy-qcom-ufs-i.h",
+        "include/linux/phy/phy-qcom-ufs.h",
+    ],
+    includes = ["include"],
+)
+
+ddk_module(
+    name = "phy-qcom-ufs",
+    kernel_build = _GKI,
+    config = ":pineapple_ufs_config",
+    srcs = ["adapt/phy/phy-qcom-ufs.c"],
+    deps = [":ufs_phy_headers"],
+    out = "phy-qcom-ufs.ko",
+)
+
+ddk_module(
+    name = "phy-qcom-ufs-qmp-v4-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_ufs_config",
+    srcs = [
+        "adapt/phy/phy-qcom-ufs-qmp-v4-pineapple.c",
+        "adapt/phy/phy-qcom-ufs-qmp-v4-pineapple.h",
+    ],
+    deps = [":ufs_phy_headers", ":phy-qcom-ufs"],
+    out = "phy-qcom-ufs-qmp-v4-pineapple.ko",
+)
+
+filegroup(
+    name = "pineapple_ufs_phy",
+    srcs = [":phy-qcom-ufs", ":phy-qcom-ufs-qmp-v4-pineapple"],
+    visibility = ["//visibility:public"],
+)

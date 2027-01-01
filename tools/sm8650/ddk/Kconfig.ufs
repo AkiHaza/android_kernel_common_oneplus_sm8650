@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config PHY_QCOM_UFS
+	tristate "Qualcomm UFS PHY"
+	depends on OF && ARCH_QCOM
+	select GENERIC_PHY
+
+config PHY_QCOM_UFS_V4
+	tristate
+	default PHY_QCOM_UFS
+
+config PHY_QCOM_UFS_V4_PINEAPPLE
+	tristate "Qualcomm Pineapple UFS PHY"
+	depends on PHY_QCOM_UFS_V4

@@ -1,0 +1,41 @@
+diff --git a/drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.c b/drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.c
+--- a/drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.c
++++ b/drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.c
+@@ -99,2 +99,3 @@
+-	/* Optional */
+-	ufs_qcom_phy_get_reset(phy_common);
++	/* The Pineapple host supplies reset index zero. */
++	if (of_property_present(phy_common->dev->of_node, "resets"))
++		err = ufs_qcom_phy_get_reset(phy_common);
+@@ -178,0 +180,13 @@
++}
++
++/* Refer to MPHY Spec Table-40 */
++#define  DEEMPHASIS_3_5_dB	0x04
++#define  NO_DEEMPHASIS		0x0
++
++static inline
++u32 ufs_qcom_phy_qmp_v4_get_tx_hs_equalizer(struct ufs_qcom_phy *phy, u32 gear)
++{
++	if (gear == 5)
++		return NO_DEEMPHASIS;
++	/* Gear 1-4 setting */
++	return NO_DEEMPHASIS;
+@@ -288,0 +303 @@
++	.get_tx_hs_equalizer	= ufs_qcom_phy_qmp_v4_get_tx_hs_equalizer,
+@@ -299,0 +315 @@
++	static_assert(offsetof(struct ufs_qcom_phy_qmp_v4, common_cfg) == 0);
+@@ -305,0 +322,2 @@
++	strscpy(phy->common_cfg.name, UFS_PHY_NAME,
++		sizeof(phy->common_cfg.name));
+@@ -313,7 +331 @@
+-		goto out;
+-	}
+-
+-	phy_set_drvdata(generic_phy, phy);
+-
+-	strscpy(phy->common_cfg.name, UFS_PHY_NAME,
+-		sizeof(phy->common_cfg.name));
++	}
+@@ -326,0 +339 @@
++	{.compatible = "qcom,ufs-phy-qmp-v4-cliffs"},

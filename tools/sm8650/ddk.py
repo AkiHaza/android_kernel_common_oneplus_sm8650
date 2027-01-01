@@ -13,6 +13,9 @@ PACKAGE = "device/oneplus/sm8650"
 
 
 PATCHED = {
+    "adapt/phy/phy-qcom-ufs.c": "drivers/phy/qualcomm/phy-qcom-ufs.c",
+    "adapt/phy/phy-qcom-ufs-qmp-v4-pineapple.c": "drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.c",
+    "adapt/phy/phy-qcom-ufs-qmp-v4-pineapple.h": "drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.h",
     "adapt/pin/pinctrl-msm.c": "drivers/pinctrl/qcom/pinctrl-msm.c",
     "adapt/pin/pinctrl-msm.h": "drivers/pinctrl/qcom/pinctrl-msm.h",
     "adapt/pin/pinctrl-pineapple.c": "drivers/pinctrl/qcom/pinctrl-pineapple.c",
@@ -39,7 +42,7 @@ def materialize(dst, name, source):
         raise ValueError(f"Refusing symlinked patch destination {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     patch = source.stem.replace("_", "-")
-    if source.suffix == ".h" and patch in ("socinfo", "pinctrl-msm"):
+    if source.suffix == ".h" and patch in ("socinfo", "pinctrl-msm", "phy-qcom-ufs-qmp-v4-pineapple"):
         patch += "-header"
     if patch == "gh-msgq":
         patch += "-local"
@@ -64,7 +67,7 @@ def install(root):
     prepare(soc, rev, url, sparse, False)
     for name in ("BUILD.bazel", "pineapple_defconfig", "Kconfig.pineapple"):
         link(dst / name, HERE / "ddk" / name, True)
-    for name in ("Kconfig.io", "io_defconfig"):
+    for name in ("Kconfig.io", "io_defconfig", "Kconfig.ufs", "ufs_defconfig"):
         link(dst / name, HERE / "ddk" / name, True)
     link(dst / "cpusys", HERE / "ddk/cpusys", True)
     for name, path in {
@@ -97,6 +100,7 @@ def install(root):
         "linux/soc/qcom/socinfo.h",
     ):
         link(dst / "io_include" / header, soc / "include" / header, True)
+    link(dst / "adapt/phy/phy-qcom-ufs-i.h", soc / "drivers/phy/qualcomm/phy-qcom-ufs-i.h", True)
     hwlock = "drivers/hwspinlock/qcom_hwspinlock.c"
     link(dst / "hwspinlock/qcom_hwspinlock.c", soc / hwlock, True)
     private = "drivers/hwspinlock/hwspinlock_internal.h"
