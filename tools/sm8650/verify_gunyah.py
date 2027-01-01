@@ -1,20 +1,36 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Check the first three Gunyah modules offline. Never load a module."""
+"""Check the Pineapple Gunyah dependency graph offline. Never load a module."""
 
 import argparse
+from graphlib import TopologicalSorter
 from pathlib import Path
 import re
 import struct
 import subprocess
 import sys
 
-from workspace import projects
+from workspace import HERE, projects
 
+# Export sites in the materialized package. Include modules without exports.
 SOURCES = {
-    "gh_arm_drv": ("arch/arm64/gunyah/irq.c", "arch/arm64/gunyah/reset.c"),
-    "gh_dbl": ("drivers/virt/gunyah/gh_dbl.c",),
-    "gh_msgq": ("drivers/virt/gunyah/gh_msgq.c",),
+    "gh_arm_drv": ("arm64/gh_arm.c", "arm64/irq.c", "arm64/reset.c"),
+    "gh_dbl": ("virt/gh_dbl.c",),
+    "gh_msgq": ("msgq/gh_msgq.c",),
+    "qcom-scm": ("adapt/firmware/qcom_scm.c", "firmware/qcom_scm-scm.c",
+                 "firmware/qcom_scm-legacy.c", "firmware/qcom_scm-smc.c",
+                 "firmware/qcom_tzmem.c", "firmware/qtee_shmbridge.c"),
+    "secure_buffer": ("adapt/soc/secure_buffer.c",),
+    "mdt_loader": ("soc/mdt_loader.c",),
+    "gh_rm_drv": ("adapt/virt/gh_rm_core.c", "virt/gh_rm_iface.c", "virt/gh_devices.c"),
+    "gunyah_loader": ("adapt/virt/gh_main.c", "adapt/virt/gh_proxy_sched.c",
+                      "adapt/virt/gh_secure_vm_loader.c", "virt/gh_secure_vm_virtio_backend.c"),
+    "gh_cpusys_vm_mem_access": ("cpusys/gh_cpusys_vm_mem_access.c",),
+    "gh_ctrl": ("virt/gh_ctrl.c",),
+    "gh_rm_booster": ("virt/gh_rm_booster.c",),
+    "gh_mem_notifier": ("virt/gh_mem_notifier.c",),
+    "gh_irq_lend": ("virt/gh_irq_lend.c",),
+    "gh_panic_notifier": ("virt/gh_panic_notifier.c",),
 }
 
 
@@ -27,46 +43,76 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def normalize(name):
+    return Path(name).name.replace("-", "_")
+
+
 def crc_table(text):
     result = {}
     for line in text.splitlines():
         if line.strip():
             value, symbol, *_ = line.split()
-            crc = int(value, 16)
-            require(symbol not in result or result[symbol] == crc, f"conflicting CRCs for {symbol}")
-            result[symbol] = crc
+            require(symbol not in result, f"duplicate CRC for {symbol}")
+            result[symbol] = int(value, 16)
     return result
 
 
-def compare_imports(name, imports, kernel):
-    require(imports and "module_layout" in imports, f"{name}: missing version table")
-    errors = sorted(sym for sym, crc in imports.items() if kernel.get(sym) != crc)
-    require(not errors, f"{name}: missing or mismatched imports {errors}")
+def register(providers, name, exports):
+    conflicts = sorted(providers.keys() & exports.keys())
+    require(not conflicts, f"{name}: duplicate providers for {conflicts}")
+    providers.update({sym: (name, crc) for sym, crc in exports.items()})
 
 
-def check_module(path, soc, kernel, release, scm):
-    name = path.stem
+def compare_imports(name, imports, providers, declared):
+    require("module_layout" in imports, f"{name}: missing version table")
+    required = set()
+    for symbol, crc in imports.items():
+        require(symbol in providers, f"{name}: unresolved {symbol}")
+        owner, expected = providers[symbol]
+        require(owner != name, f"{name}: imports its own {symbol}")
+        require(expected == crc, f"{name}: CRC mismatch for {symbol} from {owner}")
+        if owner != "vmlinux":
+            required.add(owner)
+    require(required == declared, f"{name}: expected dependencies {required}, found {declared}")
+    return required
+
+
+def read_module(path, package, release, scm, providers):
+    name = normalize(path.stem)
     with path.open("rb") as f:
         header = f.read(20)
-    require(header[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<HH", header, 16) == (1, 183),
+    require(len(header) == 20 and header[:6] == b"\x7fELF\x02\x01"
+            and struct.unpack_from("<HH", header, 16) == (1, 183),
             f"{path}: expected an AArch64 relocatable object")
     require(run("modinfo", "-F", "name", path) == name, f"{name}: internal name mismatch")
     version = run("modinfo", "-F", "vermagic", path).split()
     require(version and version[0] == release and "modversions" in version, f"{name}: {version}")
-    require(not run("modinfo", "-F", "depends", path), f"{name}: unexpected module dependencies")
+    require(run("modinfo", "-F", "scmversion", path) == scm, f"{name}: expected {scm}")
     imports = crc_table(run("modprobe", "--show-modversions", path))
-    compare_imports(name, imports, kernel)
-    exports = crc_table(run("modprobe", "--show-exports", path))
+    und = {row.split()[7] for row in run("readelf", "-Ws", path).splitlines()
+           if len(row.split()) >= 8 and row.split()[4:7] == ["GLOBAL", "DEFAULT", "UND"]}
+    require(und == imports.keys() - {"module_layout"},
+            f"{name}: ELF and versioned imports differ {und ^ (imports.keys() - {'module_layout'})}")
+    # kmod returns ENODATA for a consumer-only module such as gh_rm_booster.
+    sections = set(run("readelf", "-SW", path).split())
+    require({"__versions", "__version_ext_crcs", "__version_ext_names"} <= sections,
+            f"{name}: incomplete basic/extended version sections")
+    has_exports = "__ksymtab" in sections
+    exports = crc_table(run("modprobe", "--show-exports", path)) if has_exports else {}
+    symvers = path.with_name(path.stem + "_Module.symvers").read_text()
+    require(crc_table(symvers) == exports, f"{name}: export CRCs differ from module symvers")
     expected = set()
-    for source in SOURCES[name]:
-        expected.update(re.findall(r"^EXPORT_SYMBOL_GPL\((\w+)\);", (soc / source).read_text(), re.M))
-    require(expected and set(exports) == expected, f"{name}: export difference {set(exports) ^ expected}")
-    require(not set(exports).intersection(kernel), f"{name}: already exported by GKI")
-    actual = run("modinfo", "-F", "scmversion", path)
+    for source in SOURCES[path.stem]:
+        expected.update(re.findall(r"^EXPORT_SYMBOL(?:_GPL)?\((\w+)\);",
+                                   (package / source).read_text(), re.M))
+    if name == "qcom_scm":
+        # CONFIG_QCOM_QSEECOM depends on QCOM_SCM=y. This target has SCM=m.
+        expected -= {"qcom_scm_qseecom_app_get_id", "qcom_scm_qseecom_app_send"}
+    require(set(exports) == expected, f"{name}: export difference {set(exports) ^ expected}")
+    register(providers, name, exports)
+    deps = {normalize(m) for m in run("modinfo", "-F", "depends", path).split(",") if m}
     signer = run("modinfo", "-F", "signer", path) or "unsigned"
-    print(f"{name}: {len(imports)} imports matched, {len(exports)} exports, "
-          f"scmversion={actual or 'missing'}, signer={signer}")
-    return actual == scm
+    return imports, deps, len(exports), signer
 
 
 def main():
@@ -76,21 +122,49 @@ def main():
     args = parser.parse_args()
     revisions = {name: rev for name, rev, _, _ in projects()}
     release = "6.18.70-android17-6-g" + revisions["common"][:12] + "-4k"
-    # Kleaf gen_makefiles.py removes the leading hyphen in .modinfo.
     scm = "g" + revisions["soc-repo"][:12] + "-op12"
     base = args.bazel_bin.resolve()
-    gki = base / "common/kernel_aarch64"
     device = base / "device/oneplus/sm8650"
-    kernel = crc_table((gki / "Module.symvers").read_text())
-    config = (device / "pineapple_config/out_dir/.config").read_text().splitlines()
-    for key in ("ARM64_4K_PAGES", "CFI", "MODVERSIONS", "GENDWARFKSYMS", "GUNYAH_DRIVERS"):
-        require("CONFIG_" + key + "=y" in config, f"CONFIG_{key} missing")
-    for key in ("GH_ARM64_DRV", "GH_DBL", "GH_MSGQ"):
-        require("CONFIG_" + key + "=m" in config, f"CONFIG_{key} missing")
-    stamps = [check_module(device / name / (name + ".ko"), args.root / "soc-repo",
-                           kernel, release, scm) for name in SOURCES]
-    require(all(stamps), f"expected module scmversion {scm}")
-    print(f"Verified {release} and {len(stamps)} Gunyah modules. Runtime behavior remains untested.")
+    package = args.root / "device/oneplus/sm8650"
+    config = set((device / "pineapple_config/out_dir/.config").read_text().splitlines())
+    expected = {line for line in (HERE / "ddk/pineapple_defconfig").read_text().splitlines()
+                if line.startswith("CONFIG_")}
+    gki_config = (base / "common/kernel_aarch64/kernel_aarch64_dot_config").read_text()
+    required = {"CONFIG_" + key + "=y" for key in (
+        "ARM64_4K_PAGES", "CFI", "CFI_ICALL_NORMALIZE_INTEGERS", "GENDWARFKSYMS", "GUNYAH",
+        "SPARSEMEM_VMEMMAP", "SECURITY_SELINUX", "MODULE_SIG_PROTECT", "MODVERSIONS",
+        "BASIC_MODVERSIONS", "EXTENDED_MODVERSIONS", "TRIM_UNUSED_KSYMS",
+    )}
+    for label, settings in (("DDK", config), ("GKI", set(gki_config.splitlines()))):
+        require("CONFIG_CFI_PERMISSIVE=y" not in settings, f"{label}: permissive CFI")
+        require(required <= settings, f"{label}: missing {sorted(required - settings)}")
+    require(expected <= config, f"missing configuration {sorted(expected - config)}")
+    providers = {}
+    for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
+        value, symbol, owner, *_ = row.split()
+        register(providers, normalize(owner), {symbol: int(value, 16)})
+
+    modules = {}
+    for target in SOURCES:
+        path = device / target / (target + ".ko")
+        modules[normalize(target)] = read_module(path, package, release, scm, providers)
+
+    graph = {}
+    matched = external = exported = 0
+    for name, (imports, deps, count, signer) in modules.items():
+        graph[name] = compare_imports(name, imports, providers, deps)
+        cross = sum(providers[sym][0] != "vmlinux" for sym in imports)
+        matched += len(imports)
+        external += cross
+        exported += count
+        print(f"{name}: imports={len(imports)} cross-module={cross} exports={count} "
+              f"depends={','.join(sorted(deps)) or '-'} signer={signer}")
+    order = list(TopologicalSorter(graph).static_order())
+    require(set(order) == set(modules), f"additional modules required: {set(order) - modules.keys()}")
+    print(f"Verified {release}, {scm}, {len(modules)} modules, "
+          f"{matched} imports ({external} cross-module), {exported} exports.")
+    print("Dependency order only:", " ".join(order))
+    print("Runtime behavior, signature trust and callback types remain untested.")
 
 
 if __name__ == "__main__":
