@@ -139,12 +139,7 @@ def check_types(core, adapter):
     print(f"IR kCFI: {EXT}={key:#010x}, both UPIU calls={target:#010x}")
 
 
-def probe(tmp, args):
-    ack = args.root / "common"
-    tools = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin"
-    cache = (args.root / "out/cache/last_build/common").resolve(strict=True)
-    options = profile(args, cache)
-    srcs = prepare(tmp, args)
+def compile_core(tmp, ack, tools, cache):
     flags = cached_flags(cache, CORE / ".ufshcd.o.cmd")
     flags += ["-I" + str(ack / CORE), '-DKBUILD_MODFILE="drivers/ufs/core/ufshcd-core"',
               '-DKBUILD_MODNAME="ufshcd_core"', "-D__KBUILD_MODNAME=kmod_ufshcd_core",
@@ -155,6 +150,15 @@ def probe(tmp, args):
     for name in (EXT, "ufshcd_query_flag", "ufshcd_query_flag_retry"):
         require(re.search(rf"^{name} T ", symbols, re.M) and
                 re.search(rf"^__export_symbol_{name} ", symbols, re.M), f"missing {name} in ACK IR")
+
+
+def probe(tmp, args):
+    ack = args.root / "common"
+    tools = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin"
+    cache = (args.root / "out/cache/last_build/common").resolve(strict=True)
+    options = profile(args, cache)
+    srcs = prepare(tmp, args)
+    compile_core(tmp, ack, tools, cache)
     host = tmp / HOST
     flags = ["-DMODULE", "-I" + str(host), "-I" + str(host / "vendor")]
     flags += cached_flags(cache, "init/.main.o.cmd") + options

@@ -1,0 +1,528 @@
+diff --git a/drivers/ufs/host/ufs-qcom-ice.c b/drivers/ufs/host/ufs-qcom-ice.c
+--- a/drivers/ufs/host/ufs-qcom-ice.c
++++ b/drivers/ufs/host/ufs-qcom-ice.c
+@@ -12,2 +12 @@
+-#include <linux/qcom_scm.h>
+-#include <linux/qtee_shmbridge.h>
++#include <linux/firmware/qcom/qcom_scm.h>
+@@ -18,2 +16,0 @@
+-
+-#define AES_256_XTS_KEY_SIZE			64
+@@ -112 +109 @@
+-		return 0;
++		return -EOPNOTSUPP;
+@@ -117,7 +114,7 @@
+-		goto disable;
+-	}
+-
+-	if (!qcom_scm_ice_available()) {
+-		dev_warn(dev, "ICE SCM interface not found\n");
+-		goto disable;
+-	}
++		return -ENODEV;
++	}
++
++	if (!qcom_scm_is_available())
++		return -EPROBE_DEFER;
++	if (!qcom_scm_ice_available())
++		return dev_err_probe(dev, -EOPNOTSUPP, "ICE SCM interface unavailable\n");
+@@ -135 +132 @@
+-		goto disable;
++		return -ENODEV;
+@@ -146,7 +143,2 @@
+-		goto disable;
+-
+-	return 0;
+-
+-disable:
+-	dev_warn(dev, "Disabling inline encryption support\n");
+-	hba->caps &= ~UFSHCD_CAP_CRYPTO;
++		return -ENODEV;
++
+@@ -195 +187 @@
+-	if (host->hba->android_quirks & UFSHCD_ANDROID_QUIRK_CUSTOM_CRYPTO_PROFILE)
++	if (host->hba->quirks & UFSHCD_QUIRK_CUSTOM_CRYPTO_PROFILE)
+@@ -245,60 +236,0 @@
+-
+-/*
+- * Program a key into a QC ICE keyslot, or evict a keyslot.  QC ICE requires
+- * vendor-specific SCM calls for this; it doesn't support the standard way.
+- */
+-int ufs_qcom_ice_program_key(struct ufs_hba *hba,
+-			     const union ufs_crypto_cfg_entry *cfg, int slot)
+-{
+-	union ufs_crypto_cap_entry cap;
+-	union {
+-		u8 bytes[AES_256_XTS_KEY_SIZE];
+-		u32 words[AES_256_XTS_KEY_SIZE / sizeof(u32)];
+-	} key;
+-	int i;
+-	int err;
+-	struct qtee_shm shm;
+-
+-	err = qtee_shmbridge_allocate_shm(AES_256_XTS_KEY_SIZE, &shm);
+-	if (err)
+-		return -ENOMEM;
+-
+-	if (!(cfg->config_enable & UFS_CRYPTO_CONFIGURATION_ENABLE))
+-		return qcom_scm_ice_invalidate_key(slot);
+-
+-	/* Only AES-256-XTS has been tested so far. */
+-	cap = hba->crypto_cap_array[cfg->crypto_cap_idx];
+-	if (cap.algorithm_id != UFS_CRYPTO_ALG_AES_XTS ||
+-	    cap.key_size != UFS_CRYPTO_KEY_SIZE_256) {
+-		dev_err_ratelimited(hba->dev,
+-				    "Unhandled crypto capability; algorithm_id=%d, key_size=%d\n",
+-				    cap.algorithm_id, cap.key_size);
+-		return -EINVAL;
+-	}
+-
+-	memcpy(key.bytes, cfg->crypto_key, AES_256_XTS_KEY_SIZE);
+-
+-	/*
+-	 * The SCM call byte-swaps the 32-bit words of the key.  So we have to
+-	 * do the same, in order for the final key be correct.
+-	 */
+-	for (i = 0; i < ARRAY_SIZE(key.words); i++)
+-		__cpu_to_be32s(&key.words[i]);
+-
+-	memcpy(shm.vaddr, key.bytes, AES_256_XTS_KEY_SIZE);
+-	qtee_shmbridge_flush_shm_buf(&shm);
+-
+-	err = qcom_scm_config_set_ice_key(slot, shm.paddr,
+-					AES_256_XTS_KEY_SIZE,
+-				   QCOM_SCM_ICE_CIPHER_AES_256_XTS,
+-					cfg->data_unit_size, UFS_CE);
+-	if (err)
+-		pr_err("%s:SCM call Error: 0x%x slot %d\n",
+-				__func__, err, slot);
+-
+-	qtee_shmbridge_inv_shm_buf(&shm);
+-	qtee_shmbridge_free_shm(&shm);
+-	memzero_explicit(&key, sizeof(key));
+-
+-	return err;
+-}
+diff --git a/drivers/ufs/host/ufshcd-crypto-qti.c b/drivers/ufs/host/ufshcd-crypto-qti.c
+--- a/drivers/ufs/host/ufshcd-crypto-qti.c
++++ b/drivers/ufs/host/ufshcd-crypto-qti.c
+@@ -54 +54 @@
+-	if (!key) {
++	if (!key || key->crypto_cfg.key_type != BLK_CRYPTO_KEY_TYPE_HW_WRAPPED) {
+@@ -80,5 +80 @@
+-	err = ufshcd_hold(hba, false);
+-	if (err) {
+-		pr_err("%s: failed to enable clocks, err %d\n", __func__, err);
+-		goto out;
+-	}
++	ufshcd_hold(hba);
+@@ -93 +88,0 @@
+-out:
+@@ -115,5 +110 @@
+-	err = ufshcd_hold(hba, false);
+-	if (err) {
+-		pr_err("%s: failed to enable clocks, err %d\n", __func__, err);
+-		return err;
+-	}
++	ufshcd_hold(hba);
+@@ -147,5 +138 @@
+-	err = ufshcd_hold(hba, false);
+-	if (err) {
+-		pr_err("%s: failed to enable clocks, err %d\n", __func__, err);
+-		return err;
+-	}
++	ufshcd_hold(hba);
+@@ -189 +176 @@
+- * Return: 0 if crypto was initialized or is not supported, else a -errno value.
++ * Return: 0 if the wrapped-key profile is usable, otherwise a negative errno.
+@@ -194 +181 @@
+-	int err = 0;
++	int err = -EOPNOTSUPP;
+@@ -251 +238,3 @@
+-	return 0;
++	if (hba->crypto_profile.modes_supported[BLK_ENCRYPTION_MODE_AES_256_XTS])
++		return 0;
++	err = -EOPNOTSUPP;
+diff --git a/drivers/soc/qcom/crypto-qti-common.c b/drivers/soc/qcom/crypto-qti-common.c
+--- a/drivers/soc/qcom/crypto-qti-common.c
++++ b/drivers/soc/qcom/crypto-qti-common.c
+@@ -11,0 +12,2 @@
++
++int crypto_qti_resume(void *mmio_data);
+diff --git a/drivers/soc/qcom/crypto-qti-hwkm.c b/drivers/soc/qcom/crypto-qti-hwkm.c
+--- a/drivers/soc/qcom/crypto-qti-hwkm.c
++++ b/drivers/soc/qcom/crypto-qti-hwkm.c
+@@ -14 +14 @@
+-#include <linux/qcom_scm.h>
++#include <linux/firmware/qcom/qcom_scm.h>
+@@ -49,10 +48,0 @@
+-static void print_key(const struct blk_crypto_key *key,
+-				unsigned int slot)
+-{
+-	int i = 0;
+-
+-	pr_err("%s: Printing key for slot %d\n", __func__, slot);
+-	for (i = 0; i < key->size; i++)
+-		pr_err("key->raw[%d] = 0x%x\n", i, key->raw[i]);
+-}
+-
+@@ -69 +59 @@
+-	memcpy(shm.vaddr, key->raw, key->size);
++	memcpy(shm.vaddr, key->bytes, key->size);
+@@ -77 +66,0 @@
+-		print_key(key, slot);
+@@ -80,0 +70,2 @@
++	memzero_explicit(shm.vaddr, key->size);
++	qtee_shmbridge_flush_shm_buf(&shm);
+@@ -85 +76 @@
+-int crypto_qti_get_hwkm_raw_secret_tz(
++static int crypto_qti_get_hwkm_raw_secret_tz(
+@@ -109 +100 @@
+-	err = qcom_scm_derive_raw_secret(shm_key.paddr, wrapped_key_size,
++	err = qcom_scm_derive_sw_secret(shm_key.paddr, wrapped_key_size,
+@@ -120,0 +112,4 @@
++	memzero_explicit(shm_key.vaddr, wrapped_key_size);
++	memzero_explicit(shm_secret.vaddr, secret_size);
++	qtee_shmbridge_flush_shm_buf(&shm_key);
++	qtee_shmbridge_flush_shm_buf(&shm_secret);
+@@ -204 +199 @@
+-		memcpy(cmd_unwrap.unwrap.wkb, key->raw,
++		memcpy(cmd_unwrap.unwrap.wkb, key->bytes,
+@@ -208 +203 @@
+-		memcpy(cmd_unwrap.unwrap.wkb, (key->raw) + RAW_SECRET_SIZE,
++		memcpy(cmd_unwrap.unwrap.wkb, (key->bytes) + RAW_SECRET_SIZE,
+diff --git a/drivers/soc/qcom/tmecom/tmecom.c b/drivers/soc/qcom/tmecom/tmecom.c
+--- a/drivers/soc/qcom/tmecom/tmecom.c
++++ b/drivers/soc/qcom/tmecom/tmecom.c
+@@ -26,0 +27,2 @@
++	u8 rxbuf[MBOX_MAX_MSG_LEN];
++	size_t rxsize;
+@@ -36,2 +38,2 @@
+-char dpkt[MBOX_MAX_MSG_LEN + 1];
+-struct dentry *debugfs_file;
++
++static struct dentry *debugfs_file;
+@@ -40,0 +43 @@
++static DEFINE_MUTEX(tmecom_lock);
+@@ -80 +83 @@
+-	unsigned int *msg = tdev->pkt.data + TMECOM_RX_HDR_SIZE;
++	const u8 *msg = tdev->rxbuf + TMECOM_RX_HDR_SIZE;
+@@ -83,2 +86,2 @@
+-	memcpy(rbuf, msg, (tdev->pkt.size - TMECOM_RX_HDR_SIZE));
+-	return (tdev->pkt.size - TMECOM_RX_HDR_SIZE);
++	memcpy(rbuf, msg, (tdev->rxsize - TMECOM_RX_HDR_SIZE));
++	return (tdev->rxsize - TMECOM_RX_HDR_SIZE);
+@@ -89 +92 @@
+-	return  tdev->rx_done;
++	return smp_load_acquire(&tdev->rx_done);
+@@ -95 +98 @@
+-	struct tmecom *tdev = tmedev;
++	struct tmecom *tdev;
+@@ -101,0 +105,2 @@
++	guard(mutex)(&tmecom_lock);
++	tdev = tmedev;
+@@ -107 +112 @@
+-	if (!reqbuf || !reqsize || (reqsize > MBOX_MAX_MSG_LEN)) {
++	if (!reqbuf || !reqsize || (reqsize > MBOX_MAX_MSG_LEN - TMECOM_TX_HDR_SIZE)) {
+@@ -112 +117 @@
+-	if (!respbuf || !respsize || (*respsize > MBOX_MAX_MSG_LEN)) {
++	if (!respbuf || !respsize || !*respsize || (*respsize > MBOX_MAX_MSG_LEN)) {
+@@ -119 +124,2 @@
+-	tdev->rx_done = false;
++	WRITE_ONCE(tdev->rx_done, false);
++	memset(tdev->txbuf, 0, MBOX_MAX_MSG_LEN);
+@@ -128,2 +133,0 @@
+-	print_hex_dump_bytes("tmecom sending bytes : ",
+-			DUMP_PREFIX_ADDRESS, tdev->pkt.data, tdev->pkt.size);
+@@ -139,0 +144,4 @@
++	if (time_left < 0) {
++		ret = time_left;
++		goto err_exit;
++	}
+@@ -148,5 +156,4 @@
+-	pr_debug("tmecom received size = %u\n", tdev->pkt.size);
+-	print_hex_dump_bytes("tmecom received bytes : ",
+-			DUMP_PREFIX_ADDRESS, tdev->pkt.data, tdev->pkt.size);
+-
+-	if (tdev->pkt.size <= TMECOM_RX_HDR_SIZE) {
++	pr_debug("tmecom received size = %zu\n", tdev->rxsize);
++
++	if (tdev->rxsize <= TMECOM_RX_HDR_SIZE ||
++	    tdev->rxsize - TMECOM_RX_HDR_SIZE > *respsize) {
+@@ -160 +167,2 @@
+-	tdev->rx_done = false;
++	memzero_explicit(tdev->rxbuf, tdev->rxsize);
++	WRITE_ONCE(tdev->rx_done, false);
+@@ -163,0 +172 @@
++	memzero_explicit(tdev->txbuf, MBOX_MAX_MSG_LEN);
+@@ -174,2 +183,3 @@
+-	size_t rxlen = 0;
+-	struct tme_ext_err_info *err_info = (struct tme_ext_err_info *)dpkt;
++	size_t rxlen = MBOX_MAX_MSG_LEN;
++	struct tme_ext_err_info err_info = {};
++	u8 *dpkt;
+@@ -183,11 +193,12 @@
+-	memset(dpkt, 0, sizeof(*dpkt));
+-	ret = copy_from_user(dpkt, userstr, len);
+-	if (ret) {
+-		pr_err("%s copy from user failed, ret=%d\n", __func__, ret);
+-		return len;
+-	}
+-
+-	tmecom_process_request(dpkt, len, dpkt, &rxlen);
+-
+-	print_hex_dump_bytes("tmecom decoded bytes : ",
+-			DUMP_PREFIX_ADDRESS, dpkt, rxlen);
++	dpkt = kzalloc(MBOX_MAX_MSG_LEN, GFP_KERNEL);
++	if (!dpkt)
++		return -ENOMEM;
++	if (copy_from_user(dpkt, userstr, len)) {
++		kfree_sensitive(dpkt);
++		return -EFAULT;
++	}
++	ret = tmecom_process_request(dpkt, len, dpkt, &rxlen);
++	kfree_sensitive(dpkt);
++	if (ret)
++		return ret;
++
+@@ -196,4 +207,4 @@
+-	ret = tme_hwkm_master_broadcast_transportkey(err_info);
+-
+-	if (ret == 0)
+-		pr_debug("%s successful\n", __func__);
++	ret = tme_hwkm_master_broadcast_transportkey(&err_info);
++
++	if (ret)
++		return ret;
+@@ -220 +231 @@
+-	if (tdev->rx_done) {
++	if (READ_ONCE(tdev->rx_done)) {
+@@ -225,3 +236,8 @@
+-	tdev->pkt.size = pkt->size;
+-	tdev->pkt.data = pkt->data;
+-	tdev->rx_done = true;
++	/* The mailbox owns pkt and may recycle it once this callback returns. */
++	if (!pkt->data || pkt->size > sizeof(tdev->rxbuf))
++		tdev->rxsize = 0;
++	else {
++		memcpy(tdev->rxbuf, pkt->data, pkt->size);
++		tdev->rxsize = pkt->size;
++	}
++	smp_store_release(&tdev->rx_done, true);
+@@ -252,0 +269,6 @@
++	guard(mutex)(&tmecom_lock);
++	if (tmedev)
++		return -EBUSY;
++	tdev->dev = &pdev->dev;
++	dev_set_drvdata(&pdev->dev, tdev);
++	init_waitqueue_head(&tdev->waitq);
+@@ -265,2 +287,2 @@
+-			dev_err(&pdev->dev, "message buffer alloc faile\n");
+-			return -ENOMEM;
++			dev_err(&pdev->dev, "message buffer alloc failed\n");
++			goto err;
+@@ -269,2 +290,0 @@
+-
+-	init_waitqueue_head(&tdev->waitq);
+@@ -275 +295 @@
+-	if (!debugfs_file)
++	if (IS_ERR_OR_NULL(debugfs_file))
+@@ -279,3 +298,0 @@
+-	tdev->rx_done = false;
+-	tdev->dev = &pdev->dev;
+-	dev_set_drvdata(&pdev->dev, tdev);
+@@ -292 +309 @@
+-static int tmecom_remove(struct platform_device *pdev)
++static void tmecom_remove(struct platform_device *pdev)
+@@ -299,0 +317,2 @@
++	guard(mutex)(&tmecom_lock);
++	tmedev = NULL;
+@@ -304 +322,0 @@
+-	return 0;
+diff --git a/drivers/soc/qcom/tmecom/tme_hwkm_master.c b/drivers/soc/qcom/tmecom/tme_hwkm_master.c
+--- a/drivers/soc/qcom/tmecom/tme_hwkm_master.c
++++ b/drivers/soc/qcom/tmecom/tme_hwkm_master.c
+@@ -9,0 +10 @@
++#include <linux/tme_hwkm_master.h>
+@@ -24,6 +24,0 @@
+-/*
+- * Static alloc for wrapped key
+- * Protected by tmecom dev mutex
+- */
+-static struct wrap_key_resp gwrpk_response = {0};
+-
+@@ -47,3 +41,0 @@
+-	print_hex_dump_bytes("err_info decoded bytes : ",
+-			DUMP_PREFIX_ADDRESS, (void *)err_info,
+-			sizeof(*err_info));
+@@ -86,11 +78,11 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
+-		ret = -EBADMSG;
+-		goto err_exit;
+-	}
+-
+-	ret = update_ext_err(err_info, response);
+-
+-err_exit:
+-	kfree(request);
+-	kfree(response);
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));
++		ret = -EBADMSG;
++		goto err_exit;
++	}
++
++	ret = update_ext_err(err_info, response);
++
++err_exit:
++	kfree_sensitive(request);
++	kfree_sensitive(response);
+@@ -137,11 +129,11 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
+-		ret = -EBADMSG;
+-		goto err_exit;
+-	}
+-
+-	ret = update_ext_err(err_info, response);
+-
+-err_exit:
+-	kfree(request);
+-	kfree(response);
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));
++		ret = -EBADMSG;
++		goto err_exit;
++	}
++
++	ret = update_ext_err(err_info, response);
++
++err_exit:
++	kfree_sensitive(request);
++	kfree_sensitive(response);
+@@ -188,11 +180,11 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
+-		ret = -EBADMSG;
+-		goto err_exit;
+-	}
+-
+-	ret = update_ext_err(err_info, response);
+-
+-err_exit:
+-	kfree(request);
+-	kfree(response);
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));
++		ret = -EBADMSG;
++		goto err_exit;
++	}
++
++	ret = update_ext_err(err_info, response);
++
++err_exit:
++	kfree_sensitive(request);
++	kfree_sensitive(response);
+@@ -218,4 +210,5 @@
+-	wrpk_response = &gwrpk_response;
+-
+-	if (!request)
+-		return -ENOMEM;
++	wrpk_response = kzalloc(response_len, GFP_KERNEL);
++	if (!request || !wrpk_response) {
++		ret = -ENOMEM;
++		goto err_exit;
++	}
+@@ -237,2 +230,2 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(wrpk_response));
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*wrpk_response));
+@@ -249 +242,2 @@
+-	kfree(request);
++	kfree_sensitive(request);
++	kfree_sensitive(wrpk_response);
+@@ -291,11 +285,11 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
+-		ret = -EBADMSG;
+-		goto err_exit;
+-	}
+-
+-	ret = update_ext_err(err_info, response);
+-
+-err_exit:
+-	kfree(request);
+-	kfree(response);
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));
++		ret = -EBADMSG;
++		goto err_exit;
++	}
++
++	ret = update_ext_err(err_info, response);
++
++err_exit:
++	kfree_sensitive(request);
++	kfree_sensitive(response);
+@@ -344,11 +338,11 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
+-		ret = -EBADMSG;
+-		goto err_exit;
+-	}
+-
+-	ret = update_ext_err(err_info, response);
+-
+-err_exit:
+-	kfree(request);
+-	kfree(response);
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));
++		ret = -EBADMSG;
++		goto err_exit;
++	}
++
++	ret = update_ext_err(err_info, response);
++
++err_exit:
++	kfree_sensitive(request);
++	kfree_sensitive(response);
+@@ -390,11 +384,11 @@
+-		pr_err("HWKM response failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
+-		ret = -EBADMSG;
+-		goto err_exit;
+-	}
+-
+-	ret = update_ext_err(err_info, response);
+-
+-err_exit:
+-	kfree(request);
+-	kfree(response);
++		pr_err("HWKM response failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));
++		ret = -EBADMSG;
++		goto err_exit;
++	}
++
++	ret = update_ext_err(err_info, response);
++
++err_exit:
++	kfree_sensitive(request);
++	kfree_sensitive(response);
+diff --git a/drivers/soc/qcom/tmecom/tmelog.c b/drivers/soc/qcom/tmecom/tmelog.c
+--- a/drivers/soc/qcom/tmecom/tmelog.c
++++ b/drivers/soc/qcom/tmecom/tmelog.c
+@@ -35 +35 @@
+-	size_t response_len = 0;
++	size_t response_len = sizeof(*response);
+@@ -58 +58 @@
+-	pr_debug("request_size: %#x, response_size: %#x\n", sizeof(*request), sizeof(*response));
++	pr_debug("request_size: %#zx, response_size: %#zx\n", sizeof(*request), sizeof(*response));
+@@ -67,2 +67,2 @@
+-		pr_err("Tme Log failed with invalid length: %u, %u\n",
+-				response_len, sizeof(response));
++		pr_err("Tme Log failed with invalid length: %zu, %zu\n",
++				response_len, sizeof(*response));

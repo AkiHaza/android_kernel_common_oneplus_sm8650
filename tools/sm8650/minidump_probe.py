@@ -119,6 +119,7 @@ def probe(args, tmp):
     require(not gaps - {STORAGE}, f"unexpected imports {sorted(gaps - {STORAGE})}")
     if args.require_kmi:
         require(not gaps, "DDK blocked by missing exports")
+    return providers, gaps
 
 
 def main():

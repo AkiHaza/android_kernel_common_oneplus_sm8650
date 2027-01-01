@@ -1,0 +1,188 @@
+diff --git a/drivers/ufs/core/ufshcd-priv.h b/drivers/ufs/core/ufshcd-priv.h
+--- a/drivers/ufs/core/ufshcd-priv.h
++++ b/drivers/ufs/core/ufshcd-priv.h
+@@ -9,0 +10,6 @@
++/* Controller needs AHIT suppressed while a transfer is outstanding. */
++#define UFSHCD_ANDROID_QUIRK_AHIT_IN_FLIGHT BIT(29)
++#define UFSHCD_ANDROID_QUIRK_CHECK_HCE_STATUS BIT(28)
++typedef int (*ufshcd_ioctl_fn)(struct scsi_device *, unsigned int, void __user *);
++void ufshcd_set_variant_ioctl(struct ufs_hba *hba, ufshcd_ioctl_fn fn);
++
+@@ -12,8 +18,6 @@
+-	/* Serializes AHIT register access between sysfs and the host driver */
+-	struct mutex ahit_mutex;
+-	/*
+-	 * Nesting count of host-driver paths that have AHIT forced off.
+-	 * Non-zero blocks sysfs AHIT writes; AHIT is reprogrammed only when
+-	 * the last disabler drops it back to zero. Guarded by ahit_mutex.
+-	 */
+-	int ahit_disable_depth;
++	struct rw_semaphore ioctl_lock;
++	ufshcd_ioctl_fn variant_ioctl;
++	/* Completion can run in hard IRQ context. No sleeping under this lock. */
++	spinlock_t ahit_lock;
++	unsigned int ahit_disable_depth;
++	DECLARE_BITMAP(ahit_tags, U8_MAX + 1);
+diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
+--- a/drivers/ufs/core/ufshcd.c
++++ b/drivers/ufs/core/ufshcd.c
+@@ -2384,0 +2385,25 @@
++static bool ufshcd_ahit_blocked(struct ufs_hba_priv *priv)
++{
++	return priv->ahit_disable_depth || !bitmap_empty(priv->ahit_tags, U8_MAX + 1);
++}
++
++static void ufshcd_ahit_xfer(struct ufs_hba *hba, unsigned int tag, bool start)
++{
++	struct ufs_hba_priv *priv = to_hba_priv(hba);
++	unsigned long flags;
++
++	if (!(hba->android_quirks & UFSHCD_ANDROID_QUIRK_AHIT_IN_FLIGHT) ||
++	    !ufshcd_is_auto_hibern8_supported(hba) || WARN_ON_ONCE(tag > U8_MAX))
++		return;
++
++	spin_lock_irqsave(&priv->ahit_lock, flags);
++	if (start) {
++		if (!ufshcd_ahit_blocked(priv))
++			ufshcd_writel(hba, 0, REG_AUTO_HIBERNATE_IDLE_TIMER);
++		__set_bit(tag, priv->ahit_tags);
++	} else if (__test_and_clear_bit(tag, priv->ahit_tags) && !ufshcd_ahit_blocked(priv)) {
++		ufshcd_writel(hba, READ_ONCE(hba->ahit), REG_AUTO_HIBERNATE_IDLE_TIMER);
++	}
++	spin_unlock_irqrestore(&priv->ahit_lock, flags);
++}
++
+@@ -2403,0 +2429 @@
++	ufshcd_ahit_xfer(hba, task_tag, true);
+@@ -3399,0 +3426,3 @@
++	/* Keep an uncleared management request blocked until completion or reset. */
++	if (err != -ETIMEDOUT)
++		ufshcd_ahit_xfer(hba, tag, false);
+@@ -4784,0 +4814,3 @@
++	struct ufs_hba_priv *priv = to_hba_priv(hba);
++	unsigned long flags;
++
+@@ -4787,2 +4819,4 @@
+-
+-	ufshcd_writel(hba, hba->ahit, REG_AUTO_HIBERNATE_IDLE_TIMER);
++	spin_lock_irqsave(&priv->ahit_lock, flags);
++	ufshcd_writel(hba, ufshcd_ahit_blocked(priv) ? 0 : READ_ONCE(hba->ahit),
++		      REG_AUTO_HIBERNATE_IDLE_TIMER);
++	spin_unlock_irqrestore(&priv->ahit_lock, flags);
+@@ -4803,11 +4837 @@
+-		/*
+-		 * Serialize with the host driver's AHIT control. Skip the
+-		 * register write while the driver has AHIT forced off; the
+-		 * driver programs hba->ahit back when it re-enables it.
+-		 * Mutex is taken here (not across the rpm calls above) so it
+-		 * never blocks a resume that the driver's path may need.
+-		 */
+-		mutex_lock(&to_hba_priv(hba)->ahit_mutex);
+-		if (!to_hba_priv(hba)->ahit_disable_depth)
+-			ufshcd_configure_auto_hibern8(hba);
+-		mutex_unlock(&to_hba_priv(hba)->ahit_mutex);
++		ufshcd_configure_auto_hibern8(hba);
+@@ -4822,0 +4847 @@
++	unsigned long flags;
+@@ -4827 +4852 @@
+-	mutex_lock(&priv->ahit_mutex);
++	spin_lock_irqsave(&priv->ahit_lock, flags);
+@@ -4829 +4854 @@
+-	mutex_unlock(&priv->ahit_mutex);
++	spin_unlock_irqrestore(&priv->ahit_lock, flags);
+@@ -4835,0 +4861 @@
++	unsigned long flags;
+@@ -4840,4 +4866,8 @@
+-	mutex_lock(&priv->ahit_mutex);
+-	if (!--priv->ahit_disable_depth)
+-		ufshcd_writel(hba, hba->ahit, REG_AUTO_HIBERNATE_IDLE_TIMER);
+-	mutex_unlock(&priv->ahit_mutex);
++	spin_lock_irqsave(&priv->ahit_lock, flags);
++	if (WARN_ON_ONCE(!priv->ahit_disable_depth))
++		goto out;
++	priv->ahit_disable_depth--;
++	if (!ufshcd_ahit_blocked(priv))
++		ufshcd_writel(hba, READ_ONCE(hba->ahit), REG_AUTO_HIBERNATE_IDLE_TIMER);
++out:
++	spin_unlock_irqrestore(&priv->ahit_lock, flags);
+@@ -5232,0 +5263,8 @@
++	else if (hba->android_quirks & UFSHCD_ANDROID_QUIRK_AHIT_IN_FLIGHT) {
++		struct ufs_hba_priv *priv = to_hba_priv(hba);
++		unsigned long flags;
++
++		spin_lock_irqsave(&priv->ahit_lock, flags);
++		bitmap_zero(priv->ahit_tags, U8_MAX + 1);
++		spin_unlock_irqrestore(&priv->ahit_lock, flags);
++	}
+@@ -5234,0 +5273,7 @@
++
++static int ufshcd_notify_hce(struct ufs_hba *hba, enum ufs_notify_change_status status)
++{
++	int err = ufshcd_vops_hce_enable_notify(hba, status);
++
++	return hba->android_quirks & UFSHCD_ANDROID_QUIRK_CHECK_HCE_STATUS ? err : 0;
++}
+@@ -5248 +5293 @@
+-	int retry;
++	int retry, ret;
+@@ -5258 +5303,3 @@
+-		ufshcd_vops_hce_enable_notify(hba, PRE_CHANGE);
++		ret = ufshcd_notify_hce(hba, PRE_CHANGE);
++		if (ret)
++			return ret;
+@@ -5289,3 +5336 @@
+-	ufshcd_vops_hce_enable_notify(hba, POST_CHANGE);
+-
+-	return 0;
++	return ufshcd_notify_hce(hba, POST_CHANGE);
+@@ -5300 +5345,3 @@
+-		ufshcd_vops_hce_enable_notify(hba, PRE_CHANGE);
++		ret = ufshcd_notify_hce(hba, PRE_CHANGE);
++		if (ret)
++			return ret;
+@@ -5316 +5363 @@
+-		ufshcd_vops_hce_enable_notify(hba, POST_CHANGE);
++		ret = ufshcd_notify_hce(hba, POST_CHANGE);
+@@ -5962,0 +6010 @@
++	ufshcd_ahit_xfer(hba, lrbp->task_tag, false);
+@@ -6001,0 +6050 @@
++		ufshcd_ahit_xfer(hba, task_tag, false);
+@@ -9558,0 +9608,24 @@
++/* Install at variant init, then drain callers before tearing down the host. */
++void ufshcd_set_variant_ioctl(struct ufs_hba *hba, ufshcd_ioctl_fn fn)
++{
++	struct ufs_hba_priv *priv = to_hba_priv(hba);
++
++	down_write(&priv->ioctl_lock);
++	priv->variant_ioctl = fn;
++	up_write(&priv->ioctl_lock);
++}
++EXPORT_SYMBOL_GPL(ufshcd_set_variant_ioctl);
++
++static int ufshcd_variant_ioctl(struct scsi_device *sdev, unsigned int cmd, void __user *arg)
++{
++	struct ufs_hba *hba = shost_priv(sdev->host);
++	struct ufs_hba_priv *priv = to_hba_priv(hba);
++	int ret = -EINVAL; /* scsi_ioctl() with no host handler */
++
++	down_read(&priv->ioctl_lock);
++	if (priv->variant_ioctl)
++		ret = priv->variant_ioctl(sdev, cmd, arg);
++	up_read(&priv->ioctl_lock);
++	return ret;
++}
++
+@@ -9559,0 +9633,4 @@
++	.ioctl			= ufshcd_variant_ioctl,
++#ifdef CONFIG_COMPAT
++	.compat_ioctl		= ufshcd_variant_ioctl,
++#endif
+@@ -9969,0 +10047 @@
++		ufshcd_set_variant_ioctl(hba, NULL);
+@@ -10864,0 +10943 @@
++	ufshcd_set_variant_ioctl(hba, NULL);
+@@ -11005,0 +11085,2 @@
++	init_rwsem(&to_hba_priv(hba)->ioctl_lock);
++	spin_lock_init(&to_hba_priv(hba)->ahit_lock);
+@@ -11230 +11310,0 @@
+-	mutex_init(&to_hba_priv(hba)->ahit_mutex);
