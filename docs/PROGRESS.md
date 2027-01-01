@@ -102,3 +102,10 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 | [fb13f109c](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/fb13f109cadbb6cb21a9b725b18576b97373a756) | 主机模拟覆盖查询、超时、嵌套禁用和触发失败回滚 |
 
 [存储扩展记录](sm8650/ufs-probe.md)含复现命令和待审阅路径。97 个外部引用中 96 个能在当前 symvers 中找到，严格检查拒绝缺失的 ufshcd_query_flag_ext。27 个单元测试和主机 UBSan 用例通过。没有改变 GKI、KMI 清单或已有的 24 个模块。未使用子代理，未操作设备。下一步处理主机回调、MSI 生命周期和 ICE。
+
+## 2027-01-01 · UFS 厂商回调
+
+- [70db8d159](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/70db8d1590a547dc9b85e79d10f548fb6e0418f9) 按请求区分厂商读取，同步 LRB 与 UPIU 的 LUN，按控制器注册和撤回回调，在 ACK 解析完成状态后处理 CCD。
+- [ed4bbd32e](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/ed4bbd32e6ed989d3037331b61cc71a969c007b3) 用主机模拟覆盖跨控制器隔离、错误清理、返回长度和三处注册失败回滚。
+
+[回调验证](sm8650/ufs-probe.md#控制器回调和请求身份)通过，三个现有 vmlinux 调用点与候选位码 kCFI 一致。110/111 个外部引用匹配，严格检查仍缺查询接口。27 个单元测试、两个 UFS 主机程序和已有 24 个模块的回归检查通过。无新增正式构建，未使用子代理，未操作设备。下一步审查 ESI 的 MSI 分配和回收、CPU 上线与 IPC 日志提供者。

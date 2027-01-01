@@ -36,3 +36,13 @@ python3 -B ufs_probe.py --require-kmi "$root" "$bin" "$msm61"
 [模拟用例](../../tools/sm8650/ufs_cases.c)使用从候选提取的函数以及受控的设备和主机操作。没有验证真实中断、队列排空、锁序、超时恢复、CRC、模块签名或硬件性能。设备是否使用 Samsung QLC 和这些选件仍需核实。**需真机**，待正式候选具备测试条件后用 `adb shell cat /proc/modules` 及 `adb shell dmesg | grep -iE 'ufshcd|ufs_qcom|ufstw|ufshid|mcq'` 只读核对加载和探测，确认固件、逻辑单元、休眠和错误恢复。
 
 后续需适配主控制器和 ICE。主机头已去掉重复的 DME 和休眠时间定义、旧的 MSI 内部字段访问。接入主机时须同步改用作用域锁，避免在[核心处理](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/ufs/core/ufshcd.c#9021)前重复增加 100 微秒。还需复核命令准备时已填充的请求头、MCQ 完成状态来源和跟踪钩子生命周期。
+
+## 控制器回调和请求身份
+
+在第一轮命令的 `ufs_probe.py` 后增加 `--hooks` 以复现第二轮。主机用例自动包含两个测试程序。四个扩展对象新增回调后，111 个外部引用中有 110 个匹配现有 symvers，仍缺相同的查询导出。
+
+- [原厂上下文命令](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8650/blob/b2696d4a2bda11cb74de35f839ef0cf6ccc1b9cb/drivers/ufs/host/vendor/ufsfeature.c#L164-L209)以一个控制器共享的布尔值标记查询。[ACK 先组装 UPIU](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/ufs/core/ufshcd.c#2847)，[再通知准备回调](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/ufs/core/ufshcd.c#3126)。候选按[固定 scsi_lib.c](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/scsi/scsi_lib.c#297)申请并同步执行请求，保持队首提交、三次重试预算和 30 秒超时。用请求指针区分并发 I/O，检查 READ_10、命令长度、厂商标志和目标 LBA，更新 LRB 与已组装的 UPIU 里的 LUN。SCSI 非零结果返回错误，部分传输将未返回的尾部清零。
+- [原厂完成回调](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8650/blob/b2696d4a2bda11cb74de35f839ef0cf6ccc1b9cb/drivers/ufs/host/ufs-qcom.c#L1297-L1319)只看传输描述符。[ACK 按队列类型选择状态来源](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/ufs/core/ufshcd.c#869)，在[解析完成后](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/ufs/core/ufshcd.c#5854)才调用 transfer_rsp_status。新回调仅在成功回复、状态正常且长度符合 CCD 协议时写入感知数据。
+- [候选回调](../../tools/sm8650/ufs-feature-hooks.h)按控制器注册，在原厂 Samsung QLC 条件命中并初始化后才启用。注册失败逆序撤回，退出时同步回调并取消三个工作项。注册位置移至可以传播错误的 variant init，其他存储配置也会经历注册步骤。需评估非 QLC 设备的影响以及复位、移除和其他回调的生命周期。
+- [主机候选补丁](../../tools/sm8650/patches/ufs-hooks-probe.patch)应用于临时 ufs-qcom.c。对该文件只检查接线，编译的是扩展内的处理器。实际 vmlinux 的 prepare_command、transfer_rsp_status、update_sdev 三处间接调用与候选位码类型分别匹配 0xae872cf1、0x2388812c 和 0x2355142b。
+- [控制器模拟](../../tools/sm8650/ufs_hook_cases.c)覆盖三个注册失败点、重复撤回、不同控制器、无关请求、写命令、两处 LUN 更新、错误和正常完成、映射失败与短读。模拟提供的是完成状态输入，未执行真实中断和设备 I/O。
