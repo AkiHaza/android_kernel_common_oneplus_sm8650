@@ -1,0 +1,637 @@
+module	group	ramdisk	vendor_dlkm	system_dlkm	first_index	hard_closure	vendor_indices	recovery_indices	system_index	bytes	evidence	source_hint	review_count
+gh_arm_drv.ko	虚拟化、共享平台与其他	1	0	0	1	1	-	1	-	15912	pineapple.bzl	arch/arm64/gunyah/gh_arm_drv.ko	0
+sched-walt.ko	CPU 调度、频率与 IPC	1	0	0	2	1	-	2	-	881808	pineapple.bzl	kernel/sched/walt/sched-walt.ko	18
+sched-penalty.ko	CPU 调度、频率与 IPC	1	0	0	3	1	-	3	-	23200	pineapple.bzl	kernel/sched/walt/sched-penalty.ko	1
+qcom_ipc_logging.ko	启动、诊断与稳定性	1	0	0	4	1	-	4	-	54912	pineapple.bzl	kernel/trace/qcom_ipc_logging.ko	8
+oplus_bsp_sched_assist.ko	CPU 调度、频率与 IPC	1	0	0	5	1	-	-	-	466440	pineapple.bzl	kernel/oplus_cpu/sched/sched_assist/oplus_bsp_sched_assist.ko	18
+oplus_bsp_task_cpustats.ko	CPU 调度、频率与 IPC	1	0	0	6	1	-	5	-	28336	pineapple.bzl	kernel/oplus_cpu/sched/task_cpustats/oplus_bsp_task_cpustats.ko	2
+oplus_bsp_task_sched.ko	CPU 调度、频率与 IPC	1	0	0	7	1	-	6	-	96792	pineapple.bzl	kernel/oplus_cpu/sched/task_sched/oplus_bsp_task_sched.ko	8
+oplus_bsp_schedinfo.ko	CPU 调度、频率与 IPC	1	0	0	8	1	-	7	-	412192	pineapple.bzl	kernel/oplus_cpu/sched/sched_info/oplus_bsp_schedinfo.ko	14
+oplus_bsp_frame_boost.ko	CPU 调度、频率与 IPC	1	0	0	9	1	-	8	-	193256	pineapple.bzl	kernel/oplus_cpu/sched/frame_boost/oplus_bsp_frame_boost.ko	9
+oplus_bsp_eas_opt.ko	CPU 调度、频率与 IPC	1	0	0	10	1	-	9	-	78400	pineapple.bzl	kernel/oplus_cpu/sched/eas_opt/oplus_bsp_eas_opt.ko	5
+oplus_bsp_qos_sched.ko	CPU 调度、频率与 IPC	1	0	0	11	1	-	10	-	53912	pineapple.bzl	kernel/oplus_cpu/sched/qos_sched/oplus_bsp_qos_sched.ko	5
+oplus_bsp_cpufreq_health.ko	CPU 调度、频率与 IPC	1	0	0	12	1	-	11	-	30304	pineapple.bzl	kernel/oplus_cpu/cpufreq_health/oplus_bsp_cpufreq_health.ko	2
+oplus_bsp_omrg.ko	CPU 调度、频率与 IPC	1	0	0	13	1	-	12	-	80352	pineapple.bzl	kernel/oplus_cpu/oplus_omrg/oplus_bsp_omrg.ko	6
+cpufreq_bouncing.ko	CPU 调度、频率与 IPC	1	0	0	14	1	-	13	-	47488	pineapple.bzl	kernel/oplus_cpu/cpufreq_bouncing/cpufreq_bouncing.ko	1
+cpufreq_uag.ko	CPU 调度、频率与 IPC	1	0	0	15	1	-	14	-	183928	pineapple.bzl	kernel/oplus_cpu/uad/cpufreq_uag.ko	6
+ua_cpu_ioctl.ko	CPU 调度、频率与 IPC	1	0	0	16	1	-	15	-	73352	pineapple.bzl	kernel/oplus_cpu/uad/ua_cpu_ioctl.ko	4
+oplus_bsp_task_overload.ko	CPU 调度、频率与 IPC	1	0	0	17	1	-	16	-	38360	pineapple.bzl	kernel/oplus_cpu/oplus_overload/oplus_bsp_task_overload.ko	2
+oplus_bsp_mm_osvelte.ko	内存与 IOMMU	1	0	0	18	1	-	17	-	137752	pineapple.bzl	mm/mm_osvelte/oplus_bsp_mm_osvelte.ko	12
+qcom-pdc.ko	时钟、互连与引脚	1	0	0	19	1	-	18	-	28560	pineapple.bzl	drivers/irqchip/qcom-pdc.ko	4
+phy-qcom-ufs.ko	存储、USB 与总线	1	0	0	20	1	-	19	-	46208	pineapple.bzl	drivers/phy/qualcomm/phy-qcom-ufs.ko	2
+phy-qcom-ufs-qmp-v4-pineapple.ko	存储、USB 与总线	1	0	0	21	1	-	20	-	28304	pineapple.bzl	drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-pineapple.ko	1
+phy-qcom-ufs-qrbtc-sdm845.ko	存储、USB 与总线	1	0	0	22	1	-	21	-	21808	pineapple.bzl	drivers/phy/qualcomm/phy-qcom-ufs-qrbtc-sdm845.ko	1
+phy-qcom-ufs-qmp-v4-crow.ko	存储、USB 与总线	1	0	0	23	1	-	22	-	26728	pineapple.bzl	drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4-crow.ko	1
+pinctrl-msm.ko	时钟、互连与引脚	1	0	0	24	1	-	23	-	76408	pineapple.bzl	drivers/pinctrl/qcom/pinctrl-msm.ko	3
+pinctrl-pineapple.ko	时钟、互连与引脚	1	0	0	25	1	-	24	-	148864	pineapple.bzl	drivers/pinctrl/qcom/pinctrl-pineapple.ko	0
+pinctrl-cliffs.ko	时钟、互连与引脚	1	0	0	26	1	-	25	-	130696	pineapple.bzl	drivers/pinctrl/qcom/pinctrl-cliffs.ko	0
+pinctrl-volcano.ko	时钟、互连与引脚	1	0	0	27	1	-	26	-	125752	pineapple.bzl	drivers/pinctrl/qcom/pinctrl-volcano.ko	0
+clk-qcom.ko	时钟、互连与引脚	1	0	0	28	1	-	27	-	396728	pineapple.bzl	drivers/clk/qcom/clk-qcom.ko	11
+clk-dummy.ko	时钟、互连与引脚	1	0	0	29	1	-	28	-	17440	pineapple.bzl	drivers/clk/qcom/clk-dummy.ko	0
+gdsc-regulator.ko	时钟、互连与引脚	1	0	0	30	1	-	29	-	49136	pineapple.bzl	drivers/clk/qcom/gdsc-regulator.ko	1
+clk-rpmh.ko	时钟、互连与引脚	1	0	0	31	1	-	30	-	96168	pineapple.bzl	drivers/clk/qcom/clk-rpmh.ko	0
+dispcc-pineapple.ko	显示与图像	1	0	0	32	1	-	31	-	80200	pineapple.bzl	drivers/clk/qcom/dispcc-pineapple.ko	0
+dispcc-volcano.ko	显示与图像	1	0	0	33	1	-	32	-	47624	pineapple.bzl	drivers/clk/qcom/dispcc-volcano.ko	0
+gcc-cliffs.ko	时钟、互连与引脚	1	0	0	34	1	-	33	-	108360	pineapple.bzl	drivers/clk/qcom/gcc-cliffs.ko	0
+gcc-pineapple.ko	时钟、互连与引脚	1	0	0	35	1	-	34	-	143072	pineapple.bzl	drivers/clk/qcom/gcc-pineapple.ko	0
+gcc-volcano.ko	时钟、互连与引脚	1	0	0	36	1	-	35	-	117296	pineapple.bzl	drivers/clk/qcom/gcc-volcano.ko	0
+camcc-cliffs.ko	相机	1	0	0	37	1	-	36	-	116664	pineapple.bzl	drivers/clk/qcom/camcc-cliffs.ko	0
+camcc-pineapple.ko	相机	1	0	0	38	1	-	37	-	133144	pineapple.bzl	drivers/clk/qcom/camcc-pineapple.ko	0
+gpucc-pineapple.ko	GPU、视频与同步	1	0	0	39	1	-	38	-	36984	pineapple.bzl	drivers/clk/qcom/gpucc-pineapple.ko	0
+videocc-pineapple.ko	GPU、视频与同步	1	0	0	40	1	-	39	-	39416	pineapple.bzl	drivers/clk/qcom/videocc-pineapple.ko	0
+tcsrcc-pineapple.ko	时钟、互连与引脚	1	0	0	41	1	-	40	-	20144	pineapple.bzl	drivers/clk/qcom/tcsrcc-pineapple.ko	0
+qcom_aoss.ko	充电、温控与供电	1	0	0	42	1	-	41	-	44304	pineapple.bzl	drivers/soc/qcom/qcom_aoss.ko	4
+cmd-db.ko	时钟、互连与引脚	1	0	0	43	1	-	42	-	22192	pineapple.bzl	drivers/soc/qcom/cmd-db.ko	2
+crm.ko	时钟、互连与引脚	1	0	0	44	1	-	43	-	66728	pineapple.bzl	drivers/soc/qcom/crm.ko	5
+mdt_loader.ko	虚拟化、共享平台与其他	1	0	0	45	1	-	44	-	20456	pineapple.bzl	drivers/soc/qcom/mdt_loader.ko	1
+qcom_rpmh.ko	充电、温控与供电	1	0	0	46	1	-	45	-	99896	pineapple.bzl	drivers/soc/qcom/qcom_rpmh.ko	3
+smem.ko	虚拟化、共享平台与其他	1	0	0	47	1	-	46	-	32184	pineapple.bzl	drivers/soc/qcom/smem.ko	1
+mem_buf.ko	内存与 IOMMU	1	0	0	48	1	-	47	-	74400	pineapple.bzl	drivers/soc/qcom/mem_buf/mem_buf.ko	14
+mem_buf_dev.ko	内存与 IOMMU	1	0	0	49	1	-	48	-	162384	pineapple.bzl	drivers/soc/qcom/mem_buf/mem_buf_dev.ko	8
+mem_buf_msgq.ko	内存与 IOMMU	1	0	0	50	1	-	49	-	32192	pineapple.bzl	drivers/soc/qcom/mem_buf/mem_buf_msgq.ko	6
+secure_buffer.ko	内存与 IOMMU	1	0	0	51	1	-	50	-	51888	pineapple.bzl	drivers/soc/qcom/secure_buffer.ko	5
+socinfo.ko	虚拟化、共享平台与其他	1	0	0	52	1	-	51	-	91560	pineapple.bzl	drivers/soc/qcom/socinfo.ko	3
+dcc_v2.ko	启动、诊断与稳定性	1	0	0	53	1	-	52	-	64536	pineapple.bzl	drivers/soc/qcom/dcc_v2.ko	9
+qcom_wdt_core.ko	启动、诊断与稳定性	1	0	0	54	1	-	53	-	42488	pineapple.bzl	drivers/soc/qcom/qcom_wdt_core.ko	5
+memory_dump_v2.ko	启动、诊断与稳定性	1	0	0	55	1	-	54	-	45032	pineapple.bzl	drivers/soc/qcom/memory_dump_v2.ko	3
+pmic-pon-log.ko	充电、温控与供电	1	0	0	56	1	-	55	-	31520	pineapple.bzl	drivers/soc/qcom/pmic-pon-log.ko	0
+qcom_cpu_vendor_hooks.ko	CPU 调度、频率与 IPC	1	0	0	57	1	-	56	-	20136	pineapple.bzl	drivers/soc/qcom/qcom_cpu_vendor_hooks.ko	1
+crypto-qti.ko	安全与可信执行	1	0	0	58	1	-	57	-	34320	pineapple.bzl	drivers/soc/qcom/crypto-qti.ko	0
+hwkm.ko	安全与可信执行	1	0	0	59	1	-	58	-	20008	pineapple.bzl	drivers/soc/qcom/hwkm.ko	0
+tmecom-intf.ko	安全与可信执行	1	0	0	60	1	-	59	-	39888	pineapple.bzl	drivers/soc/qcom/tmecom/tmecom-intf.ko	4
+gic_intr_routing.ko	虚拟化、共享平台与其他	1	0	0	61	1	-	60	-	37352	pineapple.bzl	drivers/soc/qcom/gic_intr_routing.ko	5
+minidump.ko	启动、诊断与稳定性	1	0	0	62	1	-	61	-	180536	pineapple.bzl	drivers/soc/qcom/minidump.ko	15
+qcom_va_minidump.ko	启动、诊断与稳定性	1	0	0	63	1	-	62	-	38152	pineapple.bzl	drivers/soc/qcom/qcom_va_minidump.ko	6
+qcom_logbuf_vendor_hooks.ko	启动、诊断与稳定性	1	0	0	64	1	-	63	-	15616	pineapple.bzl	drivers/soc/qcom/qcom_logbuf_vendor_hooks.ko	1
+qcom_logbuf_boot_log.ko	启动、诊断与稳定性	1	0	0	65	1	-	64	-	14608	pineapple.bzl	drivers/soc/qcom/qcom_logbuf_boot_log.ko	2
+gh_cpusys_vm_mem_access.ko	虚拟化、共享平台与其他	1	0	0	66	1	-	65	-	20344	pineapple.bzl	drivers/soc/qcom/gh_cpusys_vm_mem_access.ko	1
+qcom-pmu-lib.ko	CPU 调度、频率与 IPC	1	0	0	67	1	-	66	-	58432	pineapple.bzl	drivers/soc/qcom/dcvs/qcom-pmu-lib.ko	6
+dcvs_fp.ko	CPU 调度、频率与 IPC	1	0	0	68	1	-	67	-	19592	pineapple.bzl	drivers/soc/qcom/dcvs/dcvs_fp.ko	0
+qcom-dcvs.ko	CPU 调度、频率与 IPC	1	0	0	69	1	-	68	-	108888	pineapple.bzl	drivers/soc/qcom/dcvs/qcom-dcvs.ko	5
+qcom_scmi_client.ko	CPU 调度、频率与 IPC	1	0	0	70	1	-	69	-	13416	pineapple.bzl	drivers/soc/qcom/dcvs/qcom_scmi_client.ko	0
+qcom_cpucp.ko	CPU 调度、频率与 IPC	1	0	0	71	1	-	70	-	18648	pineapple.bzl	drivers/soc/qcom/qcom_cpucp.ko	0
+debug_symbol.ko	启动、诊断与稳定性	1	0	0	72	1	-	71	-	18208	pineapple.bzl	drivers/soc/qcom/debug_symbol.ko	0
+oplusboot.ko	启动、诊断与稳定性	1	0	0	73	1	-	72	-	15392	pineapple.bzl	drivers/soc/oplus/boot/cmdline_parser/oplusboot.ko	0
+oplus_ftm_mode.ko	启动、诊断与稳定性	1	0	0	74	1	-	73	-	10256	pineapple.bzl	drivers/soc/oplus/boot/cmdline_parser/oplus_ftm_mode.ko	0
+oplus_charger_present.ko	充电、温控与供电	1	0	0	75	1	-	74	-	10288	pineapple.bzl	drivers/soc/oplus/boot/cmdline_parser/oplus_charger_present.ko	0
+buildvariant.ko	启动、诊断与稳定性	1	0	0	76	1	-	75	-	10176	pineapple.bzl	drivers/soc/oplus/boot/cmdline_parser/buildvariant.ko	0
+cdt_integrity.ko	启动、诊断与稳定性	1	0	0	77	1	-	76	-	10136	pineapple.bzl	drivers/soc/oplus/boot/cmdline_parser/cdt_integrity.ko	0
+bootloader_log.ko	启动、诊断与稳定性	1	0	0	78	1	-	77	-	17856	pineapple.bzl	drivers/soc/oplus/boot/bootloader_log/bootloader_log.ko	1
+oplus_bsp_boot_projectinfo.ko	启动、诊断与稳定性	1	0	0	79	1	-	78	-	45976	pineapple.bzl	drivers/soc/oplus/boot/oplus_projectinfo/oplus_bsp_boot_projectinfo.ko	2
+boot_mode.ko	启动、诊断与稳定性	1	0	0	80	1	-	79	-	22192	pineapple.bzl	drivers/soc/oplus/boot/bootmode/boot_mode.ko	1
+tango32.ko	虚拟化、共享平台与其他	1	0	0	81	1	-	80	-	53648	pineapple.bzl	drivers/soc/oplus/boot/htb/tango32.ko	3
+kernel_fb.ko	启动、诊断与稳定性	1	0	0	82	1	-	81	-	35928	pineapple.bzl	drivers/soc/oplus/dft/common/feedback/kernel_fb.ko	9
+olc.ko	启动、诊断与稳定性	1	0	0	83	1	-	82	-	33136	pineapple.bzl	drivers/soc/oplus/dft/common/olc/olc.ko	6
+oplus_storage_log.ko	存储、USB 与总线	1	0	0	84	1	-	83	-	24632	pineapple.bzl	drivers/soc/oplus/storage/common/storage_log/oplus_storage_log.ko	5
+oplus_uprobe.ko	启动、诊断与稳定性	1	0	0	85	1	-	84	-	70200	pineapple.bzl	drivers/soc/oplus/storage/common/oplus_uprobe/oplus_uprobe.ko	8
+oplus_file_record.ko	启动、诊断与稳定性	1	0	0	86	1	-	85	-	32264	pineapple.bzl	drivers/soc/oplus/storage/common/file_record/oplus_file_record.ko	3
+device_info.ko	启动、诊断与稳定性	1	0	0	87	1	-	86	-	62032	pineapple.bzl	drivers/soc/oplus/device_info/device_info.ko	5
+oplus_mdmrst.ko	蜂窝与网络	1	0	0	88	1	-	87	-	24992	pineapple.bzl	drivers/soc/oplus/mdmrst/oplus_mdmrst.ko	3
+qcom_enhance_watchdog.ko	启动、诊断与稳定性	1	0	0	89	1	-	88	-	22688	pineapple.bzl	drivers/soc/oplus/boot/qcom_watchdog/qcom_enhance_watchdog.ko	3
+oplus_subsys_sleep_monitor.ko	充电、温控与供电	1	0	0	90	1	-	89	-	46288	pineapple.bzl	drivers/soc/oplus/power/subsys_sleep_monitor/oplus_subsys_sleep_monitor.ko	0
+proxy-consumer.ko	充电、温控与供电	1	0	0	91	1	-	90	-	23256	pineapple.bzl	drivers/regulator/proxy-consumer.ko	3
+rpmh-regulator.ko	充电、温控与供电	1	0	0	92	1	-	91	-	50352	pineapple.bzl	drivers/regulator/rpmh-regulator.ko	1
+stub-regulator.ko	充电、温控与供电	1	0	0	93	1	-	92	-	18472	pineapple.bzl	drivers/regulator/stub-regulator.ko	0
+debug-regulator.ko	充电、温控与供电	1	0	0	94	1	-	93	-	58016	pineapple.bzl	drivers/regulator/debug-regulator.ko	6
+arm_smmu.ko	内存与 IOMMU	1	0	0	95	1	-	94	-	257064	pineapple.bzl	drivers/iommu/arm/arm-smmu/arm_smmu.ko	7
+msm_dma_iommu_mapping.ko	内存与 IOMMU	1	0	0	96	1	-	95	-	24928	pineapple.bzl	drivers/iommu/msm_dma_iommu_mapping.ko	6
+qcom_iommu_util.ko	内存与 IOMMU	1	0	0	97	1	-	96	-	138696	pineapple.bzl	drivers/iommu/qcom_iommu_util.ko	13
+iommu-logger.ko	内存与 IOMMU	1	0	0	98	1	-	97	-	13848	pineapple.bzl	drivers/iommu/iommu-logger.ko	3
+qti-regmap-debugfs.ko	启动、诊断与稳定性	1	0	0	99	1	-	98	-	28472	pineapple.bzl	drivers/base/regmap/qti-regmap-debugfs.ko	6
+oplus_power_notifier.ko	充电、温控与供电	1	0	0	100	1	-	99	-	14248	pineapple.bzl	drivers/misc/oplus_power_notifier/oplus_power_notifier.ko	0
+qcom-i2c-pmic.ko	充电、温控与供电	1	0	0	101	1	-	100	-	36744	pineapple.bzl	drivers/mfd/qcom-i2c-pmic.ko	1
+qcom-spmi-pmic.ko	充电、温控与供电	1	0	0	102	1	-	101	-	28712	pineapple.bzl	drivers/mfd/qcom-spmi-pmic.ko	1
+qcom_dma_heaps.ko	内存与 IOMMU	1	0	0	103	1	-	102	-	191424	pineapple.bzl	drivers/dma-buf/heaps/qcom_dma_heaps.ko	21
+spmi-pmic-arb.ko	充电、温控与供电	1	0	0	104	1	-	103	-	64240	pineapple.bzl	drivers/spmi/spmi-pmic-arb.ko	1
+qpnp-power-on.ko	充电、温控与供电	1	0	0	105	1	-	104	-	78184	pineapple.bzl	drivers/input/misc/qpnp-power-on.ko	3
+rtc-pm8xxx.ko	虚拟化、共享平台与其他	1	0	0	106	1	-	105	-	27464	pineapple.bzl	drivers/rtc/rtc-pm8xxx.ko	0
+qcom-reboot-reason.ko	启动、诊断与稳定性	1	0	0	107	1	-	106	-	15336	pineapple.bzl	drivers/power/reset/qcom-reboot-reason.ko	0
+test-kit.ko	启动、诊断与稳定性	1	0	0	108	1	-	107	-	61536	pineapple.bzl	drivers/power/oplus/test-kit/test-kit.ko	5
+qcom_tsens.ko	充电、温控与供电	1	0	0	109	1	-	108	-	103640	pineapple.bzl	drivers/thermal/qcom/qcom_tsens.ko	2
+thermal_pause.ko	充电、温控与供电	1	0	0	110	1	-	109	-	30400	pineapple.bzl	drivers/thermal/qcom/thermal_pause.ko	5
+bcl_pmic5.ko	充电、温控与供电	1	0	0	111	1	-	110	-	63264	pineapple.bzl	drivers/thermal/qcom/bcl_pmic5.ko	3
+cpu_hotplug.ko	CPU 调度、频率与 IPC	1	0	0	112	1	-	111	-	21760	pineapple.bzl	drivers/thermal/qcom/cpu_hotplug.ko	4
+thermal_minidump.ko	充电、温控与供电	1	0	0	113	1	-	112	-	14280	pineapple.bzl	drivers/thermal/qcom/thermal_minidump.ko	3
+qcom-cpufreq-hw.ko	CPU 调度、频率与 IPC	1	0	0	114	1	-	113	-	58760	pineapple.bzl	drivers/cpufreq/qcom-cpufreq-hw.ko	9
+sdhci-msm.ko	存储、USB 与总线	1	0	0	115	1	-	114	-	137328	pineapple.bzl	drivers/mmc/host/sdhci-msm.ko	17
+cqhci.ko	存储、USB 与总线	1	0	0	116	1	-	115	-	48896	pineapple.bzl	drivers/mmc/host/cqhci.ko	2
+ufs_qcom.ko	存储、USB 与总线	1	0	0	117	1	-	116	-	532040	pineapple.bzl	drivers/ufs/host/ufs_qcom.ko	14
+ufshcd-crypto-qti.ko	安全与可信执行	1	0	0	118	1	-	117	-	22272	pineapple.bzl	drivers/ufs/host/ufshcd-crypto-qti.ko	0
+qcom_scmi_vendor.ko	CPU 调度、频率与 IPC	1	0	0	119	1	-	118	-	15128	pineapple.bzl	drivers/firmware/arm_scmi/qcom_scmi_vendor.ko	0
+qcom-scm.ko	安全与可信执行	1	0	0	120	1	-	119	-	205304	pineapple.bzl	drivers/firmware/qcom-scm.ko	6
+qcom-ipcc.ko	虚拟化、共享平台与其他	1	0	0	121	1	-	120	-	23048	pineapple.bzl	drivers/mailbox/qcom-ipcc.ko	1
+msm_qmp.ko	虚拟化、共享平台与其他	1	0	0	122	1	-	121	-	45800	pineapple.bzl	drivers/mailbox/msm_qmp.ko	4
+qcom_hwspinlock.ko	虚拟化、共享平台与其他	1	0	0	123	1	-	122	-	20536	pineapple.bzl	drivers/hwspinlock/qcom_hwspinlock.ko	0
+gh_virt_wdt.ko	启动、诊断与稳定性	1	0	0	124	1	-	123	-	21384	pineapple.bzl	drivers/virt/gunyah/gh_virt_wdt.ko	1
+gh_dbl.ko	虚拟化、共享平台与其他	1	0	0	125	1	-	124	-	30976	pineapple.bzl	drivers/virt/gunyah/gh_dbl.ko	1
+gh_msgq.ko	虚拟化、共享平台与其他	1	0	0	126	1	-	125	-	30616	pineapple.bzl	drivers/virt/gunyah/gh_msgq.ko	3
+gh_rm_drv.ko	虚拟化、共享平台与其他	1	0	0	127	1	-	126	-	171344	pineapple.bzl	drivers/virt/gunyah/gh_rm_drv.ko	11
+gunyah_loader.ko	虚拟化、共享平台与其他	1	0	0	128	1	-	127	-	211512	pineapple.bzl	drivers/virt/gunyah/gunyah_loader.ko	14
+gunyah_qcom.ko	虚拟化、共享平台与其他	1	0	0	129	1	-	128	-	15216	pineapple.bzl	drivers/virt/gunyah/gunyah_qcom.ko	4
+qcom_llcc_pmu.ko	CPU 调度、频率与 IPC	1	0	0	130	1	-	129	-	25880	pineapple.bzl	drivers/perf/qcom_llcc_pmu.ko	0
+nvmem_qcom-spmi-sdam.ko	充电、温控与供电	1	0	0	131	1	-	130	-	16000	pineapple.bzl	drivers/nvmem/nvmem_qcom-spmi-sdam.ko	0
+icc-bcm-voter.ko	时钟、互连与引脚	1	0	0	132	1	-	131	-	37616	pineapple.bzl	drivers/interconnect/qcom/icc-bcm-voter.ko	3
+icc-rpmh.ko	时钟、互连与引脚	1	0	0	133	1	-	132	-	31744	pineapple.bzl	drivers/interconnect/qcom/icc-rpmh.ko	1
+qnoc-cliffs.ko	时钟、互连与引脚	1	0	0	134	1	-	133	-	398304	pineapple.bzl	drivers/interconnect/qcom/qnoc-cliffs.ko	0
+qnoc-volcano.ko	时钟、互连与引脚	1	0	0	135	1	-	134	-	186680	pineapple.bzl	drivers/interconnect/qcom/qnoc-volcano.ko	0
+qnoc-pineapple.ko	时钟、互连与引脚	1	0	0	136	1	-	135	-	445016	pineapple.bzl	drivers/interconnect/qcom/qnoc-pineapple.ko	0
+qnoc-qos.ko	时钟、互连与引脚	1	0	0	137	1	-	136	-	12088	pineapple.bzl	drivers/interconnect/qcom/qnoc-qos.ko	0
+icc-debug.ko	时钟、互连与引脚	1	0	0	138	1	-	137	-	20160	pineapple.bzl	drivers/interconnect/qcom/icc-debug.ko	3
+icc-test.ko	时钟、互连与引脚	1	0	0	139	1	-	138	-	16072	pineapple.bzl	drivers/interconnect/icc-test.ko	2
+qrtr.ko	蜂窝与网络	1	0	0	140	1	-	139	-	165440	pineapple.bzl	net/qrtr/qrtr.ko	9
+qrtr-gunyah.ko	蜂窝与网络	1	0	0	141	1	-	140	-	35832	pineapple.bzl	net/qrtr/qrtr-gunyah.ko	4
+oplus_bsp_dfr_reboot_speed.ko	启动、诊断与稳定性	1	0	0	142	1	-	141	-	38464	build token	vendor/oplus/kernel/boot/oplus_phoenix/oplus_local_modules.bzl	7
+oplus_mdmfeature.ko	蜂窝与网络	1	0	0	143	1	-	142	-	24400	build token	vendor/oplus/hardware/radio/kernel/oplus_local_modules.bzl	3
+oplus_bsp_dfr_shutdown_speed.ko	启动、诊断与稳定性	1	1	0	-	1	219	346	-	9984	build token	vendor/oplus/kernel/boot/oplus_phoenix/oplus_local_modules.bzl	0
+msm_sysstats.ko	CPU 调度、频率与 IPC	1	1	0	-	0	1	143	-	35600	pineapple.bzl	kernel/msm_sysstats.ko	4
+oplus_bsp_waker_identify.ko	CPU 调度、频率与 IPC	1	1	0	-	0	2	144	-	35624	pineapple.bzl	kernel/oplus_cpu/waker_identify/oplus_bsp_waker_identify.ko	6
+crc-itu-t.ko	虚拟化、共享平台与其他	1	1	0	-	0	3	145	-	40536	pineapple.bzl	lib/crc-itu-t.ko	0
+msm_show_resume_irq.ko	启动、诊断与稳定性	1	1	0	-	0	4	146	-	24256	pineapple.bzl	drivers/irqchip/msm_show_resume_irq.ko	0
+mhi.ko	蜂窝与网络	1	1	0	-	0	5	147	-	264464	pineapple.bzl	drivers/bus/mhi/host/mhi.ko	8
+mhi_dev_uci.ko	蜂窝与网络	1	1	0	-	0	6	148	-	50896	pineapple.bzl	drivers/bus/mhi/devices/mhi_dev_uci.ko	7
+mhi_dev_satellite.ko	蜂窝与网络	1	1	0	-	0	7	149	-	49024	pineapple.bzl	drivers/bus/mhi/devices/mhi_dev_satellite.ko	4
+phy-qcom-ufs-qmp-v4.ko	存储、USB 与总线	1	1	0	-	0	8	150	-	27360	pineapple.bzl	drivers/phy/qualcomm/phy-qcom-ufs-qmp-v4.ko	1
+pinctrl-spmi-gpio.ko	时钟、互连与引脚	1	1	0	-	0	9	151	-	59888	pineapple.bzl	drivers/pinctrl/qcom/pinctrl-spmi-gpio.ko	2
+pinctrl-spmi-mpp.ko	时钟、互连与引脚	1	1	0	-	0	10	152	-	38880	pineapple.bzl	drivers/pinctrl/qcom/pinctrl-spmi-mpp.ko	2
+pwm-qti-lpg.ko	显示与图像	1	1	0	-	0	11	153	-	57464	pineapple.bzl	drivers/pwm/pwm-qti-lpg.ko	1
+pci-msm-drv.ko	存储、USB 与总线	1	1	0	-	0	12	154	-	539136	pineapple.bzl	drivers/pci/controller/pci-msm-drv.ko	16
+qcom-spmi-wled.ko	显示与图像	1	1	0	-	0	13	155	-	63576	pineapple.bzl	drivers/video/backlight/qcom-spmi-wled.ko	0
+debugcc-cliffs.ko	时钟、互连与引脚	1	1	0	-	0	14	156	-	52072	pineapple.bzl	drivers/clk/qcom/debugcc-cliffs.ko	0
+debugcc-pineapple.ko	时钟、互连与引脚	1	1	0	-	0	15	157	-	44992	pineapple.bzl	drivers/clk/qcom/debugcc-pineapple.ko	0
+debugcc-volcano.ko	时钟、互连与引脚	1	1	0	-	0	16	158	-	53848	pineapple.bzl	drivers/clk/qcom/debugcc-volcano.ko	0
+camcc-volcano.ko	相机	1	1	0	-	0	17	159	-	85264	pineapple.bzl	drivers/clk/qcom/camcc-volcano.ko	0
+gpucc-cliffs.ko	GPU、视频与同步	1	1	0	-	0	18	160	-	36152	pineapple.bzl	drivers/clk/qcom/gpucc-cliffs.ko	0
+gpucc-volcano.ko	GPU、视频与同步	1	1	0	-	0	19	161	-	34896	pineapple.bzl	drivers/clk/qcom/gpucc-volcano.ko	0
+videocc-volcano.ko	GPU、视频与同步	1	1	0	-	0	20	162	-	30200	pineapple.bzl	drivers/clk/qcom/videocc-volcano.ko	0
+bam_dma.ko	存储、USB 与总线	1	1	0	-	0	21	163	-	59664	pineapple.bzl	drivers/dma/qcom/bam_dma.ko	6
+msm_gpi.ko	存储、USB 与总线	1	1	0	-	0	22	164	-	150360	pineapple.bzl	drivers/dma/qcom/msm_gpi.ko	5
+qcom_cpuss_sleep_stats.ko	CPU 调度、频率与 IPC	1	1	0	-	0	23	165	-	30248	pineapple.bzl	drivers/soc/qcom/qcom_cpuss_sleep_stats.ko	4
+pcie-pdc.ko	存储、USB 与总线	1	1	0	-	0	24	166	-	17624	pineapple.bzl	drivers/soc/qcom/pcie-pdc.ko	0
+pdr_interface.ko	虚拟化、共享平台与其他	1	1	0	-	0	25	167	-	38392	pineapple.bzl	drivers/soc/qcom/pdr_interface.ko	8
+qmi_helpers.ko	蜂窝与网络	1	1	0	-	0	26	168	-	48072	pineapple.bzl	drivers/soc/qcom/qmi_helpers.ko	6
+heap_mem_ext_v01.ko	内存与 IOMMU	1	1	0	-	0	27	169	-	44144	pineapple.bzl	drivers/soc/qcom/memshare/heap_mem_ext_v01.ko	0
+msm_memshare.ko	内存与 IOMMU	1	1	0	-	0	28	170	-	50624	pineapple.bzl	drivers/soc/qcom/memshare/msm_memshare.ko	3
+smp2p.ko	存储、USB 与总线	1	1	0	-	0	29	171	-	39600	pineapple.bzl	drivers/soc/qcom/smp2p.ko	4
+smp2p_sleepstate.ko	存储、USB 与总线	1	1	0	-	0	30	172	-	15208	pineapple.bzl	drivers/soc/qcom/smp2p_sleepstate.ko	0
+qsee_ipc_irq_bridge.ko	安全与可信执行	1	1	0	-	0	31	173	-	35824	pineapple.bzl	drivers/soc/qcom/qsee_ipc_irq_bridge.ko	5
+glink_probe.ko	存储、USB 与总线	1	1	0	-	0	32	174	-	23768	pineapple.bzl	drivers/soc/qcom/glink_probe.ko	3
+pmic_glink.ko	充电、温控与供电	1	1	0	-	0	33	175	-	40360	pineapple.bzl	drivers/soc/qcom/pmic_glink.ko	5
+qti_battery_debug.ko	充电、温控与供电	1	1	0	-	0	34	176	-	38480	pineapple.bzl	drivers/soc/qcom/qti_battery_debug.ko	2
+charger-ulog-glink.ko	充电、温控与供电	1	1	0	-	0	35	177	-	30528	pineapple.bzl	drivers/soc/qcom/charger-ulog-glink.ko	1
+altmode-glink.ko	充电、温控与供电	1	1	0	-	0	36	178	-	34208	pineapple.bzl	drivers/soc/qcom/altmode-glink.ko	4
+pmic-glink-debug.ko	充电、温控与供电	1	1	0	-	0	37	179	-	26120	pineapple.bzl	drivers/soc/qcom/pmic-glink-debug.ko	2
+mem-hooks.ko	内存与 IOMMU	1	1	0	-	0	38	-	-	16160	pineapple.bzl	drivers/soc/qcom/mem-hooks.ko	3
+qcom_stats.ko	充电、温控与供电	1	1	0	-	0	39	180	-	67800	pineapple.bzl	drivers/soc/qcom/qcom_stats.ko	7
+eud.ko	存储、USB 与总线	1	1	0	-	0	40	181	-	36248	pineapple.bzl	drivers/soc/qcom/eud.ko	0
+llcc-qcom.ko	时钟、互连与引脚	1	1	0	-	0	41	182	-	71568	pineapple.bzl	drivers/soc/qcom/llcc-qcom.ko	0
+llcc_perfmon.ko	CPU 调度、频率与 IPC	1	1	0	-	0	42	183	-	61216	pineapple.bzl	drivers/soc/qcom/llcc_perfmon.ko	1
+boot_stats.ko	启动、诊断与稳定性	1	1	0	-	0	43	184	-	14456	pineapple.bzl	drivers/soc/qcom/boot_stats.ko	0
+core_hang_detect.ko	启动、诊断与稳定性	1	1	0	-	0	44	185	-	25232	pineapple.bzl	drivers/soc/qcom/core_hang_detect.ko	0
+hung_task_enh.ko	启动、诊断与稳定性	1	1	0	-	0	45	186	-	20464	pineapple.bzl	drivers/soc/qcom/hung_task_enh.ko	3
+mem-offline.ko	内存与 IOMMU	1	1	0	-	0	46	187	-	66040	pineapple.bzl	drivers/soc/qcom/mem-offline.ko	4
+msm_show_epoch.ko	启动、诊断与稳定性	1	1	0	-	0	47	188	-	11160	pineapple.bzl	drivers/soc/qcom/msm_show_epoch.ko	0
+gh_tlmm_vm_mem_access.ko	虚拟化、共享平台与其他	1	1	0	-	0	48	189	-	24504	pineapple.bzl	drivers/soc/qcom/gh_tlmm_vm_mem_access.ko	3
+sps_drv.ko	存储、USB 与总线	1	1	0	-	0	49	190	-	486200	pineapple.bzl	drivers/soc/qcom/sps/sps_drv.ko	11
+qcom_ramdump.ko	启动、诊断与稳定性	1	1	0	-	0	50	191	-	24784	pineapple.bzl	drivers/soc/qcom/qcom_ramdump.ko	6
+memlat.ko	内存与 IOMMU	1	1	0	-	0	51	192	-	83104	pineapple.bzl	drivers/soc/qcom/dcvs/memlat.ko	4
+bwmon.ko	CPU 调度、频率与 IPC	1	1	0	-	0	52	193	-	74016	pineapple.bzl	drivers/soc/qcom/dcvs/bwmon.ko	4
+bwprof.ko	CPU 调度、频率与 IPC	1	1	0	-	0	53	194	-	30488	pineapple.bzl	drivers/soc/qcom/dcvs/bwprof.ko	4
+c1dcvs_scmi_v2.ko	CPU 调度、频率与 IPC	1	1	0	-	0	54	195	-	29288	pineapple.bzl	drivers/soc/qcom/dcvs/c1dcvs_scmi_v2.ko	1
+mpam.ko	CPU 调度、频率与 IPC	1	1	0	-	0	55	196	-	16008	pineapple.bzl	drivers/soc/qcom/dcvs/mpam.ko	0
+mpam_game.ko	CPU 调度、频率与 IPC	1	1	0	-	0	56	197	-	27480	pineapple.bzl	drivers/soc/qcom/dcvs/mpam_game.ko	0
+cpufreq_stats_scmi_v2.ko	CPU 调度、频率与 IPC	1	1	0	-	0	57	198	-	21504	pineapple.bzl	drivers/soc/qcom/dcvs/cpufreq_stats_scmi_v2.ko	3
+dynpf_scmi.ko	CPU 调度、频率与 IPC	1	1	0	-	0	58	199	-	17040	pineapple.bzl	drivers/soc/qcom/dcvs/dynpf_scmi.ko	0
+cpucp_log.ko	CPU 调度、频率与 IPC	1	1	0	-	0	59	200	-	28056	pineapple.bzl	drivers/soc/qcom/cpucp_log.ko	7
+sys_pm_vx.ko	充电、温控与供电	1	1	0	-	0	60	201	-	44808	pineapple.bzl	drivers/soc/qcom/sys_pm_vx.ko	3
+msm_performance.ko	CPU 调度、频率与 IPC	1	1	0	-	0	61	202	-	68824	pineapple.bzl	drivers/soc/qcom/msm_performance.ko	3
+wcd_usbss_i2c.ko	充电、温控与供电	1	1	0	-	0	62	203	-	105704	pineapple.bzl	drivers/soc/qcom/wcd_usbss_i2c.ko	4
+sysmon_subsystem_stats.ko	启动、诊断与稳定性	1	1	0	-	0	63	204	-	53184	pineapple.bzl	drivers/soc/qcom/sysmon_subsystem_stats.ko	2
+cdsprm.ko	音频与 DSP	1	1	0	-	0	64	205	-	94888	pineapple.bzl	drivers/soc/qcom/cdsprm.ko	8
+fsa4480-i2c.ko	存储、USB 与总线	1	1	0	-	0	65	206	-	45632	pineapple.bzl	drivers/soc/qcom/fsa4480-i2c.ko	2
+adsp_sleepmon.ko	音频与 DSP	1	1	0	-	0	66	207	-	79296	pineapple.bzl	drivers/soc/qcom/adsp_sleepmon.ko	7
+panel_event_notifier.ko	显示与图像	1	1	0	-	0	67	208	-	17152	pineapple.bzl	drivers/soc/qcom/panel_event_notifier.ko	0
+qbridge.ko	蜂窝与网络	1	1	0	-	0	68	209	-	19856	pineapple.bzl	drivers/soc/qcom/qbridge.ko	3
+dmesg_dumper.ko	启动、诊断与稳定性	1	1	0	-	0	69	210	-	35536	pineapple.bzl	drivers/soc/qcom/dmesg_dumper.ko	4
+health_monitor.ko	启动、诊断与稳定性	1	1	0	-	0	70	211	-	90896	pineapple.bzl	drivers/soc/qcom/health_monitor.ko	8
+qfprom-sys.ko	虚拟化、共享平台与其他	1	1	0	-	0	71	212	-	15736	pineapple.bzl	drivers/soc/qcom/qfprom-sys.ko	0
+oplus_mm_kevent.ko	启动、诊断与稳定性	1	1	0	-	0	72	213	-	25584	pineapple.bzl	drivers/soc/oplus/multimedia/oplus_mm_kevent.ko	2
+oplus_mm_kevent_fb.ko	启动、诊断与稳定性	1	1	0	-	0	73	214	-	81304	pineapple.bzl	drivers/soc/oplus/multimedia/oplus_mm_kevent_fb.ko	9
+oplus_trackpoint_report.ko	启动、诊断与稳定性	1	1	0	-	0	74	215	-	21048	pineapple.bzl	drivers/soc/oplus/trackpoint/oplus_trackpoint_report.ko	2
+qti-fixed-regulator.ko	充电、温控与供电	1	1	0	-	0	75	216	-	21736	pineapple.bzl	drivers/regulator/qti-fixed-regulator.ko	0
+qcom_pm8008-regulator.ko	充电、温控与供电	1	1	0	-	0	76	217	-	47424	pineapple.bzl	drivers/regulator/qcom_pm8008-regulator.ko	0
+qpnp-lcdb-regulator.ko	显示与图像	1	1	0	-	0	77	218	-	82984	pineapple.bzl	drivers/regulator/qpnp-lcdb-regulator.ko	0
+qpnp-amoled-regulator.ko	显示与图像	1	1	0	-	0	78	219	-	33688	pineapple.bzl	drivers/regulator/qpnp-amoled-regulator.ko	0
+qti-ocp-notifier.ko	充电、温控与供电	1	1	0	-	0	79	220	-	21592	pineapple.bzl	drivers/regulator/qti-ocp-notifier.ko	0
+oplus_camera_aw37004.ko	相机	1	1	0	-	0	80	221	-	39808	pineapple.bzl	drivers/regulator/camera_aw37004/oplus_camera_aw37004.ko	1
+hvc_gunyah.ko	虚拟化、共享平台与其他	1	1	0	-	0	81	222	-	21792	pineapple.bzl	drivers/tty/hvc/hvc_gunyah.ko	0
+msm_geni_serial.ko	存储、USB 与总线	1	1	0	-	0	82	223	-	203944	pineapple.bzl	drivers/tty/serial/msm_geni_serial.ko	7
+rdbg.ko	启动、诊断与稳定性	1	1	0	-	0	83	224	-	38240	pineapple.bzl	drivers/char/rdbg.ko	5
+qcom_iommu_debug.ko	内存与 IOMMU	1	1	0	-	0	84	225	-	104832	pineapple.bzl	drivers/iommu/qcom_iommu_debug.ko	11
+drm_dp_aux_bus.ko	显示与图像	1	1	0	-	0	85	226	-	24152	pineapple.bzl	drivers/gpu/drm/display/drm_dp_aux_bus.ko	2
+drm_display_helper.ko	显示与图像	1	1	0	-	0	86	227	-	257752	pineapple.bzl	drivers/gpu/drm/display/drm_display_helper.ko	10
+lt9611uxc.ko	显示与图像	1	1	0	-	0	87	228	-	81336	pineapple.bzl	drivers/gpu/drm/bridge/lt9611uxc.ko	9
+oplus_bsp_fw_update.ko	触控与按键	1	1	0	-	0	88	229	-	16016	pineapple.bzl	drivers/base/kernelFwUpdate/oplus_bsp_fw_update.ko	1
+oplus_bsp_tp_notify.ko	触控与按键	1	1	0	-	0	89	230	-	13120	pineapple.bzl	drivers/base/touchpanel_notify/oplus_bsp_tp_notify.ko	0
+qseecom_proxy.ko	安全与可信执行	1	1	0	-	0	90	231	-	14768	pineapple.bzl	drivers/misc/qseecom_proxy.ko	0
+aw8697.ko	马达与触觉	1	1	0	-	0	91	232	-	412944	pineapple.bzl	drivers/misc/vibrator/aw8697_haptic/aw8697.ko	13
+haptic.ko	马达与触觉	1	1	0	-	0	92	233	-	678536	pineapple.bzl	drivers/misc/vibrator/aw8697_haptic/haptic.ko	13
+haptic_feedback.ko	马达与触觉	1	1	0	-	0	93	234	-	45872	pineapple.bzl	drivers/misc/vibrator/aw8697_haptic/haptic_feedback.ko	3
+si_haptic.ko	马达与触觉	1	1	0	-	0	94	235	-	355728	pineapple.bzl	drivers/misc/vibrator/si_haptic/si_haptic.ko	10
+oplus_haptic.ko	马达与触觉	1	1	0	-	0	95	236	-	681736	pineapple.bzl	drivers/misc/vibrator/oplus_haptic/oplus_haptic.ko	11
+tms_device_modules.ko	指纹与近场通信	1	1	0	-	0	96	237	-	176440	pineapple.bzl	drivers/nfc/thn31/tms_device_modules.ko	7
+oplus_nfc.ko	指纹与近场通信	1	1	0	-	0	97	238	-	26632	pineapple.bzl	drivers/nfc/oplus_nfc/oplus_nfc.ko	2
+sg.ko	存储、USB 与总线	1	1	0	-	0	98	239	-	142552	pineapple.bzl	drivers/scsi/sg.ko	9
+spi-msm-geni.ko	存储、USB 与总线	1	1	0	-	0	99	240	-	124072	pineapple.bzl	drivers/spi/spi-msm-geni.ko	1
+spmi-pmic-arb-debug.ko	充电、温控与供电	1	1	0	-	0	100	241	-	23592	pineapple.bzl	drivers/spmi/spmi-pmic-arb-debug.ko	1
+msm_sharedmem.ko	内存与 IOMMU	1	1	0	-	0	101	242	-	19664	pineapple.bzl	drivers/uio/msm_sharedmem/msm_sharedmem.ko	1
+phy-generic.ko	存储、USB 与总线	1	1	0	-	0	102	243	-	24904	pineapple.bzl	drivers/usb/phy/phy-generic.ko	0
+phy-qcom-emu.ko	存储、USB 与总线	1	1	0	-	0	103	244	-	17904	pineapple.bzl	drivers/usb/phy/phy-qcom-emu.ko	0
+phy-msm-ssusb-qmp.ko	存储、USB 与总线	1	1	0	-	0	104	245	-	39608	pineapple.bzl	drivers/usb/phy/phy-msm-ssusb-qmp.ko	0
+phy-msm-snps-eusb2.ko	存储、USB 与总线	1	1	0	-	0	105	246	-	48352	pineapple.bzl	drivers/usb/phy/phy-msm-snps-eusb2.ko	3
+dwc3-msm.ko	存储、USB 与总线	1	1	0	-	0	106	247	-	205608	pineapple.bzl	drivers/usb/dwc3/dwc3-msm.ko	15
+usb_f_rndis.ko	存储、USB 与总线	1	1	0	-	0	107	248	-	93472	pineapple.bzl	drivers/usb/gadget/function/usb_f_rndis.ko	4
+f_fs_ipc_log.ko	启动、诊断与稳定性	1	1	0	-	0	108	249	-	79880	pineapple.bzl	drivers/usb/gadget/function/f_fs_ipc_log.ko	4
+usb_f_cdev.ko	存储、USB 与总线	1	1	0	-	0	109	250	-	68984	pineapple.bzl	drivers/usb/gadget/function/usb_f_cdev.ko	8
+usb_f_ccid.ko	存储、USB 与总线	1	1	0	-	0	110	251	-	58016	pineapple.bzl	drivers/usb/gadget/function/usb_f_ccid.ko	6
+usb_f_qdss.ko	存储、USB 与总线	1	1	0	-	0	111	252	-	53712	pineapple.bzl	drivers/usb/gadget/function/usb_f_qdss.ko	4
+usb_f_gsi.ko	存储、USB 与总线	1	1	0	-	0	112	253	-	199344	pineapple.bzl	drivers/usb/gadget/function/usb_f_gsi.ko	11
+ucsi_glink.ko	充电、温控与供电	1	1	0	-	0	113	254	-	35136	pineapple.bzl	drivers/usb/typec/ucsi/ucsi_glink.ko	3
+repeater.ko	存储、USB 与总线	1	1	0	-	0	114	255	-	19120	pineapple.bzl	drivers/usb/repeater/repeater.ko	2
+repeater-qti-pmic-eusb2.ko	存储、USB 与总线	1	1	0	-	0	115	256	-	39920	pineapple.bzl	drivers/usb/repeater/repeater-qti-pmic-eusb2.ko	3
+redriver.ko	存储、USB 与总线	1	1	0	-	0	116	257	-	18568	pineapple.bzl	drivers/usb/redriver/redriver.ko	2
+nb7vpq904m.ko	存储、USB 与总线	1	1	0	-	0	117	258	-	41168	pineapple.bzl	drivers/usb/redriver/nb7vpq904m.ko	5
+pm8941-pwrkey.ko	充电、温控与供电	1	1	0	-	0	118	259	-	29752	pineapple.bzl	drivers/input/misc/pm8941-pwrkey.ko	2
+qcom-hv-haptics.ko	马达与触觉	1	1	0	-	0	119	260	-	242664	pineapple.bzl	drivers/input/misc/qcom-hv-haptics.ko	11
+i2c-msm-geni.ko	存储、USB 与总线	1	1	0	-	0	120	261	-	144048	pineapple.bzl	drivers/i2c/busses/i2c-msm-geni.ko	4
+i3c-master-msm-geni.ko	存储、USB 与总线	1	1	0	-	0	121	262	-	148672	pineapple.bzl	drivers/i3c/master/i3c-master-msm-geni.ko	3
+qcom-dload-mode.ko	启动、诊断与稳定性	1	1	0	-	0	122	263	-	29680	pineapple.bzl	drivers/power/reset/qcom-dload-mode.ko	0
+qcom-pon.ko	充电、温控与供电	1	1	0	-	0	123	264	-	15720	pineapple.bzl	drivers/power/reset/qcom-pon.ko	0
+reboot-mode.ko	启动、诊断与稳定性	1	1	0	-	0	124	265	-	16712	pineapple.bzl	drivers/power/reset/reboot-mode.ko	1
+ufcs_class.ko	充电、温控与供电	1	1	0	-	0	125	266	-	281448	pineapple.bzl	drivers/power/oplus/v2/ufcs/ufcs_class.ko	7
+oplus_chg_v2.ko	充电、温控与供电	1	1	0	-	0	126	267	-	9637416	pineapple.bzl	drivers/power/oplus/v2/oplus_chg_v2.ko	19
+oplus_wireless_pen.ko	触控与按键	1	1	0	-	0	127	268	-	136200	pineapple.bzl	drivers/power/oplus/wireless_pen/oplus_wireless_pen.ko	5
+qcom-spmi-temp-alarm.ko	充电、温控与供电	1	1	0	-	0	128	269	-	28440	pineapple.bzl	drivers/thermal/qcom/qcom-spmi-temp-alarm.ko	3
+bcl_soc.ko	充电、温控与供电	1	1	0	-	0	129	270	-	21224	pineapple.bzl	drivers/thermal/qcom/bcl_soc.ko	0
+qti_qmi_cdev.ko	充电、温控与供电	1	1	0	-	0	130	271	-	74992	pineapple.bzl	drivers/thermal/qcom/qti_qmi_cdev.ko	5
+qti_qmi_sensor_v2.ko	充电、温控与供电	1	1	0	-	0	131	272	-	97144	pineapple.bzl	drivers/thermal/qcom/qti_qmi_sensor_v2.ko	5
+qti_cpufreq_cdev.ko	CPU 调度、频率与 IPC	1	1	0	-	0	132	273	-	21152	pineapple.bzl	drivers/thermal/qcom/qti_cpufreq_cdev.ko	2
+qti_devfreq_cdev.ko	CPU 调度、频率与 IPC	1	1	0	-	0	133	274	-	18472	pineapple.bzl	drivers/thermal/qcom/qti_devfreq_cdev.ko	2
+cpu_voltage_cooling.ko	充电、温控与供电	1	1	0	-	0	134	275	-	26256	pineapple.bzl	drivers/thermal/qcom/cpu_voltage_cooling.ko	4
+ddr_cdev.ko	充电、温控与供电	1	1	0	-	0	135	276	-	16504	pineapple.bzl	drivers/thermal/qcom/ddr_cdev.ko	0
+qti_userspace_cdev.ko	充电、温控与供电	1	1	0	-	0	136	277	-	16864	pineapple.bzl	drivers/thermal/qcom/qti_userspace_cdev.ko	2
+max31760_fan.ko	充电、温控与供电	1	1	0	-	0	137	278	-	28736	pineapple.bzl	drivers/thermal/qcom/max31760_fan.ko	1
+msm_lmh_dcvs.ko	CPU 调度、频率与 IPC	1	1	0	-	0	138	279	-	27344	pineapple.bzl	drivers/thermal/qcom/msm_lmh_dcvs.ko	3
+thermal_config.ko	充电、温控与供电	1	1	0	-	0	139	280	-	23440	pineapple.bzl	drivers/thermal/qcom/thermal_config.ko	5
+gpu_dump_skip_cdev.ko	启动、诊断与稳定性	1	1	0	-	0	140	281	-	15808	pineapple.bzl	drivers/thermal/qcom/gpu_dump_skip_cdev.ko	0
+qcom_edac.ko	启动、诊断与稳定性	1	1	0	-	0	141	282	-	22384	pineapple.bzl	drivers/edac/qcom_edac.ko	0
+qcom-cpufreq-hw-debug.ko	CPU 调度、频率与 IPC	1	1	0	-	0	142	283	-	21992	pineapple.bzl	drivers/cpufreq/qcom-cpufreq-hw-debug.ko	0
+qcom_lpm.ko	充电、温控与供电	1	1	0	-	0	143	284	-	81960	pineapple.bzl	drivers/cpuidle/governors/qcom_lpm.ko	3
+leds-qti-flash.ko	相机	1	1	0	-	0	144	285	-	55720	pineapple.bzl	drivers/leds/leds-qti-flash.ko	2
+leds-qti-tri-led.ko	显示与图像	1	1	0	-	0	145	286	-	26064	pineapple.bzl	drivers/leds/leds-qti-tri-led.ko	1
+leds-qpnp-vibrator-ldo.ko	马达与触觉	1	1	0	-	0	146	287	-	26408	pineapple.bzl	drivers/leds/leds-qpnp-vibrator-ldo.ko	1
+leds-aw2023.ko	显示与图像	1	1	0	-	0	147	288	-	54696	pineapple.bzl	drivers/leds/aw2023/leds-aw2023.ko	2
+leds-aw20198.ko	显示与图像	1	1	0	-	0	148	289	-	132112	pineapple.bzl	drivers/leds/aw20198/leds-aw20198.ko	1
+qcom_pil_info.ko	虚拟化、共享平台与其他	1	1	0	-	0	149	290	-	18456	pineapple.bzl	drivers/remoteproc/qcom_pil_info.ko	4
+rproc_qcom_common.ko	虚拟化、共享平台与其他	1	1	0	-	0	150	291	-	71832	pineapple.bzl	drivers/remoteproc/rproc_qcom_common.ko	9
+qcom_q6v5.ko	音频与 DSP	1	1	0	-	0	151	292	-	41200	pineapple.bzl	drivers/remoteproc/qcom_q6v5.ko	3
+qcom_q6v5_pas.ko	音频与 DSP	1	1	0	-	0	152	293	-	182016	pineapple.bzl	drivers/remoteproc/qcom_q6v5_pas.ko	5
+qcom_spss.ko	安全与可信执行	1	1	0	-	0	153	294	-	43496	pineapple.bzl	drivers/remoteproc/qcom_spss.ko	2
+qcom_sysmon.ko	启动、诊断与稳定性	1	1	0	-	0	154	295	-	45600	pineapple.bzl	drivers/remoteproc/qcom_sysmon.ko	8
+qcom_glink.ko	存储、USB 与总线	1	1	0	-	0	155	296	-	97776	pineapple.bzl	drivers/rpmsg/qcom_glink.ko	7
+qcom_glink_smem.ko	存储、USB 与总线	1	1	0	-	0	156	297	-	19896	pineapple.bzl	drivers/rpmsg/qcom_glink_smem.ko	2
+qcom_glink_spss.ko	安全与可信执行	1	1	0	-	0	157	298	-	20464	pineapple.bzl	drivers/rpmsg/qcom_glink_spss.ko	3
+qcom_smd.ko	存储、USB 与总线	1	1	0	-	0	158	299	-	43704	pineapple.bzl	drivers/rpmsg/qcom_smd.ko	8
+glink_pkt.ko	存储、USB 与总线	1	1	0	-	0	159	300	-	82408	pineapple.bzl	drivers/rpmsg/glink_pkt.ko	8
+gh_ctrl.ko	虚拟化、共享平台与其他	1	1	0	-	0	160	301	-	25360	pineapple.bzl	drivers/virt/gunyah/gh_ctrl.ko	2
+gh_irq_lend.ko	虚拟化、共享平台与其他	1	1	0	-	0	161	302	-	25776	pineapple.bzl	drivers/virt/gunyah/gh_irq_lend.ko	0
+gh_rm_booster.ko	虚拟化、共享平台与其他	1	1	0	-	0	162	303	-	23768	pineapple.bzl	drivers/virt/gunyah/gh_rm_booster.ko	2
+gh_mem_notifier.ko	虚拟化、共享平台与其他	1	1	0	-	0	163	304	-	15824	pineapple.bzl	drivers/virt/gunyah/gh_mem_notifier.ko	0
+gh_panic_notifier.ko	启动、诊断与稳定性	1	1	0	-	0	164	305	-	33648	pineapple.bzl	drivers/virt/gunyah/gh_panic_notifier.ko	2
+qcom-spmi-adc5-gen3.ko	充电、温控与供电	1	1	0	-	0	165	306	-	56864	pineapple.bzl	drivers/iio/adc/qcom-spmi-adc5-gen3.ko	3
+qcom-vadc-common.ko	充电、温控与供电	1	1	0	-	0	166	307	-	37712	pineapple.bzl	drivers/iio/adc/qcom-vadc-common.ko	0
+qti-glink-adc.ko	充电、温控与供电	1	1	0	-	0	167	308	-	21576	pineapple.bzl	drivers/iio/adc/qti-glink-adc.ko	2
+nvmem_qfprom.ko	虚拟化、共享平台与其他	1	1	0	-	0	168	309	-	28952	pineapple.bzl	drivers/nvmem/nvmem_qfprom.ko	2
+slimbus.ko	音频与 DSP	1	1	0	-	0	169	310	-	58536	pineapple.bzl	drivers/slimbus/slimbus.ko	5
+slim-qcom-ngd-ctrl.ko	音频与 DSP	1	1	0	-	0	170	311	-	167944	pineapple.bzl	drivers/slimbus/slim-qcom-ngd-ctrl.ko	5
+hwmon.ko	充电、温控与供电	1	1	0	-	0	171	312	-	65976	pineapple.bzl	drivers/hwmon/hwmon.ko	7
+qti_amoled_ecm.ko	显示与图像	1	1	0	-	0	172	313	-	39856	pineapple.bzl	drivers/hwmon/qti_amoled_ecm.ko	1
+coresight.ko	启动、诊断与稳定性	1	1	0	-	0	173	314	-	156496	pineapple.bzl	drivers/hwtracing/coresight/coresight.ko	11
+coresight-tmc.ko	启动、诊断与稳定性	1	1	0	-	0	174	315	-	117696	pineapple.bzl	drivers/hwtracing/coresight/coresight-tmc.ko	14
+coresight-funnel.ko	启动、诊断与稳定性	1	1	0	-	0	175	316	-	31368	pineapple.bzl	drivers/hwtracing/coresight/coresight-funnel.ko	2
+coresight-replicator.ko	启动、诊断与稳定性	1	1	0	-	0	176	317	-	30312	pineapple.bzl	drivers/hwtracing/coresight/coresight-replicator.ko	2
+coresight-stm.ko	启动、诊断与稳定性	1	1	0	-	0	177	318	-	41048	pineapple.bzl	drivers/hwtracing/coresight/coresight-stm.ko	3
+coresight-cti.ko	启动、诊断与稳定性	1	1	0	-	0	178	319	-	89504	pineapple.bzl	drivers/hwtracing/coresight/coresight-cti.ko	8
+coresight-dummy.ko	启动、诊断与稳定性	1	1	0	-	0	179	320	-	21648	pineapple.bzl	drivers/hwtracing/coresight/coresight-dummy.ko	0
+coresight-remote-etm.ko	启动、诊断与稳定性	1	1	0	-	0	180	321	-	32256	pineapple.bzl	drivers/hwtracing/coresight/coresight-remote-etm.ko	2
+coresight-tmc-sec.ko	启动、诊断与稳定性	1	1	0	-	0	181	322	-	38128	pineapple.bzl	drivers/hwtracing/coresight/coresight-tmc-sec.ko	3
+coresight-trace-noc.ko	启动、诊断与稳定性	1	1	0	-	0	182	323	-	26992	pineapple.bzl	drivers/hwtracing/coresight/coresight-trace-noc.ko	1
+coresight-tgu.ko	启动、诊断与稳定性	1	1	0	-	0	183	324	-	25392	pineapple.bzl	drivers/hwtracing/coresight/coresight-tgu.ko	1
+coresight-hwevent.ko	启动、诊断与稳定性	1	1	0	-	0	184	325	-	25120	pineapple.bzl	drivers/hwtracing/coresight/coresight-hwevent.ko	1
+coresight-tpda.ko	启动、诊断与稳定性	1	1	0	-	0	185	326	-	35024	pineapple.bzl	drivers/hwtracing/coresight/coresight-tpda.ko	1
+coresight-tpdm.ko	启动、诊断与稳定性	1	1	0	-	0	186	327	-	130672	pineapple.bzl	drivers/hwtracing/coresight/coresight-tpdm.ko	1
+coresight-csr.ko	启动、诊断与稳定性	1	1	0	-	0	187	328	-	47648	pineapple.bzl	drivers/hwtracing/coresight/coresight-csr.ko	2
+stm_core.ko	启动、诊断与稳定性	1	1	0	-	0	188	329	-	73272	pineapple.bzl	drivers/hwtracing/stm/stm_core.ko	12
+stm_p_ost.ko	启动、诊断与稳定性	1	1	0	-	0	189	330	-	13848	pineapple.bzl	drivers/hwtracing/stm/stm_p_ost.ko	1
+stm_console.ko	启动、诊断与稳定性	1	1	0	-	0	190	331	-	12504	pineapple.bzl	drivers/hwtracing/stm/stm_console.ko	0
+stm_heartbeat.ko	启动、诊断与稳定性	1	1	0	-	0	191	332	-	15136	pineapple.bzl	drivers/hwtracing/stm/stm_heartbeat.ko	1
+stm_ftrace.ko	启动、诊断与稳定性	1	1	0	-	0	192	333	-	13824	pineapple.bzl	drivers/hwtracing/stm/stm_ftrace.ko	1
+snd-usb-audio-qmi.ko	音频与 DSP	1	1	0	-	0	193	334	-	155704	pineapple.bzl	sound/usb/snd-usb-audio-qmi.ko	20
+snd-soc-hdmi-codec.ko	音频与 DSP	1	1	0	-	0	194	335	-	32432	pineapple.bzl	sound/soc/codecs/snd-soc-hdmi-codec.ko	0
+cfg80211.ko	Wi-Fi 与蓝牙	1	1	0	-	0	195	-	-	2069760	pineapple.bzl	net/wireless/cfg80211.ko	17
+mac80211.ko	Wi-Fi 与蓝牙	1	1	0	-	0	196	-	-	1973288	pineapple.bzl	net/mac80211/mac80211.ko	22
+qrtr-smd.ko	蜂窝与网络	1	1	0	-	0	197	336	-	17248	pineapple.bzl	net/qrtr/qrtr-smd.ko	2
+qrtr-mhi.ko	蜂窝与网络	1	1	0	-	0	198	337	-	50480	pineapple.bzl	net/qrtr/qrtr-mhi.ko	1
+horae_shell_temp.ko	充电、温控与供电	1	1	0	-	0	199	338	-	25400	build token	vendor/oplus/kernel/cpu/thermal/oplus_local_modules.bzl	4
+mtk_wdt.ko	启动、诊断与稳定性	1	1	0	-	0	200	339	-	9856	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	0
+oplus_ak09970.ko	触控与按键	1	1	0	-	0	201	340	-	58256	build token	vendor/oplus/kernel/device_info/tri_state_key/oplus_local_modules.bzl	3
+oplus_binder_strategy.ko	CPU 调度、频率与 IPC	1	1	0	-	0	202	-	-	197240	build token	vendor/oplus/kernel/ipc/oplus_local_modules.bzl	8
+oplus_bsp_dfr_combkey_monitor.ko	启动、诊断与稳定性	1	1	0	-	0	203	-	-	30248	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	2
+oplus_bsp_dfr_dump_device_info.ko	启动、诊断与稳定性	1	1	0	-	0	204	-	-	22024	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	2
+oplus_bsp_dfr_dump_reason.ko	启动、诊断与稳定性	1	1	0	-	0	205	-	-	28648	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	4
+oplus_bsp_dfr_fdleak_check.ko	启动、诊断与稳定性	1	1	0	-	0	206	341	-	37552	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	5
+oplus_bsp_dfr_force_shutdown.ko	启动、诊断与稳定性	1	1	0	-	0	207	-	-	11192	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	0
+oplus_bsp_dfr_hung_task_enhance.ko	启动、诊断与稳定性	1	1	0	-	0	208	-	-	40624	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	3
+oplus_bsp_dfr_init_watchdog.ko	启动、诊断与稳定性	1	1	0	-	0	209	-	-	29080	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	5
+oplus_bsp_dfr_keyevent_handler.ko	启动、诊断与稳定性	1	1	0	-	0	210	-	-	21776	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	1
+oplus_bsp_dfr_kmsg_wb.ko	启动、诊断与稳定性	1	1	0	-	0	211	342	-	30008	build token	vendor/oplus/kernel/boot/oplus_phoenix/oplus_local_modules.bzl	5
+oplus_bsp_dfr_kp_freeze_detect.ko	启动、诊断与稳定性	1	1	0	-	0	212	343	-	27752	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	2
+oplus_bsp_dfr_last_boot_reason.ko	启动、诊断与稳定性	1	1	0	-	0	213	-	-	30136	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	4
+oplus_bsp_dfr_ordump.ko	启动、诊断与稳定性	1	1	0	-	0	214	344	-	13512	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	0
+oplus_bsp_dfr_phoenix.ko	启动、诊断与稳定性	1	1	0	-	0	215	345	-	56128	build token	vendor/oplus/kernel/boot/oplus_phoenix/oplus_local_modules.bzl	5
+oplus_bsp_dfr_pmic_monitor.ko	启动、诊断与稳定性	1	1	0	-	0	216	-	-	59280	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	1
+oplus_bsp_dfr_pmic_watchdog.ko	启动、诊断与稳定性	1	1	0	-	0	217	-	-	84488	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	3
+oplus_bsp_dfr_shutdown_detect.ko	启动、诊断与稳定性	1	1	0	-	0	218	-	-	50944	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	8
+oplus_bsp_dfr_theia.ko	启动、诊断与稳定性	1	1	0	-	0	220	-	-	115656	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	11
+oplus_bsp_dfr_ubt.ko	启动、诊断与稳定性	1	1	0	-	0	221	347	-	23392	build token	vendor/oplus/kernel/dfr/oplus_local_modules.bzl	0
+oplus_bsp_dynamic_readahead.ko	内存与 IOMMU	1	1	0	-	0	222	348	-	16536	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	0
+oplus_bsp_fg_protect.ko	内存与 IOMMU	1	1	0	-	0	223	349	-	34744	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	3
+oplus_bsp_file_read_record.ko	启动、诊断与稳定性	1	1	0	-	0	224	350	-	31560	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	4
+oplus_bsp_game_opt.ko	CPU 调度、频率与 IPC	1	1	0	-	0	225	-	-	290800	build token	vendor/oplus/kernel/cpu/game_opt/oplus_local_modules.bzl	15
+oplus_bsp_hybridswap_zram.ko	内存与 IOMMU	1	1	0	-	0	226	351	-	442400	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	33
+oplus_bsp_ist_down.ko	触控与按键	1	1	0	-	0	227	352	-	42944	build token	vendor/oplus/kernel/device_info/tri_state_key/oplus_local_modules.bzl	3
+oplus_bsp_ist_up.ko	触控与按键	1	1	0	-	0	228	353	-	42936	build token	vendor/oplus/kernel/device_info/tri_state_key/oplus_local_modules.bzl	3
+oplus_bsp_kshrink_slabd.ko	内存与 IOMMU	1	1	0	-	0	229	354	-	23520	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	0
+oplus_bsp_kswapd_opt.ko	内存与 IOMMU	1	1	0	-	0	230	355	-	45560	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	3
+oplus_bsp_level_protect.ko	内存与 IOMMU	1	1	0	-	0	231	356	-	33448	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	5
+oplus_bsp_lz4k.ko	内存与 IOMMU	1	1	0	-	0	232	357	-	16704	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	1
+oplus_bsp_memleak_detect_simple.ko	内存与 IOMMU	1	1	0	-	0	233	358	-	24344	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	3
+oplus_bsp_midas.ko	CPU 调度、频率与 IPC	1	1	0	-	0	234	359	-	80864	build token	vendor/oplus/kernel/cpu/midas/oplus_local_modules.bzl	9
+oplus_bsp_mxm_down.ko	触控与按键	1	1	0	-	0	235	360	-	48744	build token	vendor/oplus/kernel/device_info/tri_state_key/oplus_local_modules.bzl	3
+oplus_bsp_mxm_up.ko	触控与按键	1	1	0	-	0	236	361	-	50840	build token	vendor/oplus/kernel/device_info/tri_state_key/oplus_local_modules.bzl	3
+oplus_bsp_pogo_keyboard.ko	触控与按键	1	1	0	-	0	237	-	-	225928	build token	vendor/oplus/kernel/device_info/pogo_keyboard/oplus_local_modules.bzl	9
+oplus_bsp_proactive_compact.ko	内存与 IOMMU	1	1	0	-	0	238	362	-	22064	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	2
+oplus_bsp_sched_ext.ko	CPU 调度、频率与 IPC	1	1	0	-	0	239	-	-	87840	build token	vendor/oplus/kernel/cpu/sched_ext/oplus_local_modules.bzl	20
+oplus_bsp_sigkill_diagnosis.ko	内存与 IOMMU	1	1	0	-	0	240	363	-	16224	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	1
+oplus_bsp_synaptics_tcm2.ko	触控与按键	1	1	0	-	0	241	364	-	687696	build token	vendor/oplus/kernel/touchpanel/synaptics_hbp/oplus_local_modules.bzl	14
+oplus_bsp_task_load.ko	CPU 调度、频率与 IPC	1	1	0	-	0	242	365	-	35264	build token	vendor/oplus/kernel/cpu/sched/task_load/oplus_local_modules.bzl	3
+oplus_bsp_tp_common.ko	触控与按键	1	1	0	-	0	243	366	-	782120	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	13
+oplus_bsp_tp_custom.ko	触控与按键	1	1	0	-	0	244	367	-	21008	build token	vendor/oplus/kernel/touchpanel/synaptics_hbp/oplus_local_modules.bzl	1
+oplus_bsp_tp_focal_common.ko	触控与按键	1	1	0	-	0	245	368	-	65688	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	4
+oplus_bsp_tp_ft3419u.ko	触控与按键	1	1	0	-	0	246	369	-	193560	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	7
+oplus_bsp_tp_ft3518.ko	触控与按键	1	1	0	-	0	247	370	-	183696	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	5
+oplus_bsp_tp_ft3658u_spi.ko	触控与按键	1	1	0	-	0	248	371	-	179432	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	10
+oplus_bsp_tp_ft3681.ko	触控与按键	1	1	0	-	0	249	372	-	288336	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	6
+oplus_bsp_tp_ft3683g.ko	触控与按键	1	1	0	-	0	250	373	-	313336	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	8
+oplus_bsp_tp_ft8057p.ko	触控与按键	1	1	0	-	0	251	374	-	182424	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	9
+oplus_bsp_tp_goodix_comnon.ko	触控与按键	1	1	0	-	0	252	375	-	42736	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	6
+oplus_bsp_tp_gt9916.ko	触控与按键	1	1	0	-	0	253	376	-	221736	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	8
+oplus_bsp_tp_gt9966.ko	触控与按键	1	1	0	-	0	254	377	-	224752	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	8
+oplus_bsp_tp_hbp_goodix_gt99x6.ko	触控与按键	1	1	0	-	0	255	378	-	56960	build token	vendor/oplus/kernel/tp/hbp/hbp/oplus_local_modules.bzl	5
+oplus_bsp_tp_hbp_syna_s3910.ko	触控与按键	1	1	0	-	0	256	379	-	311896	build token	vendor/oplus/kernel/tp/hbp/hbp/oplus_local_modules.bzl	5
+oplus_bsp_tp_ilitek7807s.ko	触控与按键	1	1	0	-	0	257	380	-	576248	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	8
+oplus_bsp_tp_ilitek_common.ko	触控与按键	1	1	0	-	0	258	381	-	14104	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	0
+oplus_bsp_tp_novatek_common.ko	触控与按键	1	1	0	-	0	259	382	-	35840	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	3
+oplus_bsp_tp_nt36528_noflash.ko	触控与按键	1	1	0	-	0	260	383	-	185712	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	4
+oplus_bsp_tp_nt36532c.ko	触控与按键	1	1	0	-	0	261	384	-	225624	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	5
+oplus_bsp_tp_nt36532_noflash.ko	触控与按键	1	1	0	-	0	262	385	-	215232	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	4
+oplus_bsp_tp_nt36536_noflash.ko	触控与按键	1	1	0	-	0	263	386	-	251480	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	5
+oplus_bsp_tp_nt36672c_noflash.ko	触控与按键	1	1	0	-	0	264	387	-	167112	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	4
+oplus_bsp_tp_syna_common.ko	触控与按键	1	1	0	-	0	265	388	-	62312	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	6
+oplus_bsp_tp_tcm_S3908.ko	触控与按键	1	1	0	-	0	266	389	-	270304	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	10
+oplus_bsp_tp_tcm_S3910.ko	触控与按键	1	1	0	-	0	267	390	-	268984	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	10
+oplus_bsp_tp_td4377_noflash.ko	触控与按键	1	1	0	-	0	268	391	-	218400	build token	vendor/oplus/kernel/touchpanel/oplus_touchscreen_v2/oplus_local_modules.bzl	11
+oplus_bsp_tri_key.ko	触控与按键	1	1	0	-	0	269	392	-	161000	build token	vendor/oplus/kernel/device_info/tri_state_key/oplus_local_modules.bzl	6
+oplus_bsp_uff_fp_driver.ko	指纹与近场通信	1	1	0	-	0	270	393	-	113872	build token	vendor/oplus/secure/biometrics/fingerprints/bsp/uff/driver/oplus_local_modules.bzl	10
+oplus_bsp_uxmem_opt.ko	内存与 IOMMU	1	1	0	-	0	271	394	-	44992	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	7
+oplus_bsp_zram_opt.ko	内存与 IOMMU	1	1	0	-	0	272	-	-	41168	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	2
+oplus_bsp_zsmalloc.ko	内存与 IOMMU	1	1	0	-	0	273	395	-	49448	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	10
+oplus_bsp_zstdn.ko	内存与 IOMMU	1	1	0	-	0	274	396	-	393432	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	2
+oplus_bsp_zstdn_o.ko	内存与 IOMMU	1	1	0	-	0	275	397	-	407216	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	2
+oplus_connectivity_routerboost.ko	蜂窝与网络	1	1	0	-	0	276	398	-	21432	build token	vendor/oplus/kernel/wifi/oplus_local_modules.bzl	2
+oplus_connectivity_sla.ko	蜂窝与网络	1	1	0	-	0	277	399	-	34640	build token	vendor/oplus/kernel/wifi/oplus_local_modules.bzl	3
+oplus_exit_mm_optimize.ko	内存与 IOMMU	1	1	0	-	0	278	400	-	40152	build token	vendor/oplus/kernel/mm/oplus_local_modules.bzl	6
+oplus_freqqos_monitor.ko	CPU 调度、频率与 IPC	1	1	0	-	0	279	401	-	60216	build token	vendor/oplus/kernel/cpu/freqqos_monitor/oplus_local_modules.bzl	7
+oplus_ft3683g.ko	触控与按键	1	1	0	-	0	280	402	-	50464	build token	vendor/oplus/kernel/tp/hbp/hbp/oplus_local_modules.bzl	4
+oplus_ft3685g.ko	触控与按键	1	1	0	-	0	281	403	-	50440	build token	vendor/oplus/kernel/tp/hbp/hbp/oplus_local_modules.bzl	4
+oplus_hbp_core.ko	触控与按键	1	1	0	-	0	282	404	-	185128	build token	vendor/oplus/kernel/tp/hbp/hbp/oplus_local_modules.bzl	10
+oplus_icc_mcu.ko	蜂窝与网络	1	1	0	-	0	283	405	-	85576	unresolved	-	10
+oplus_ipa_thermal.ko	蜂窝与网络	1	1	0	-	0	284	406	-	61648	build token	vendor/oplus/kernel/cpu/thermal/oplus_local_modules.bzl	8
+oplus_locking_strategy.ko	CPU 调度、频率与 IPC	1	1	0	-	0	285	-	-	151400	build token	vendor/oplus/kernel/synchronize/oplus_local_modules.bzl	14
+oplus_lock_torture.ko	CPU 调度、频率与 IPC	1	1	0	-	0	286	-	-	75376	build token	vendor/oplus/kernel/synchronize/oplus_local_modules.bzl	6
+oplus_network_702_satellite.ko	蜂窝与网络	1	1	0	-	0	287	407	-	78160	unresolved	-	5
+oplus_network_app_monitor.ko	蜂窝与网络	1	1	0	-	0	288	408	-	62160	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	8
+oplus_network_data_module.ko	蜂窝与网络	1	1	0	-	0	289	409	-	1341592	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	10
+oplus_network_dns_cache.ko	蜂窝与网络	1	1	0	-	0	290	410	-	26872	unresolved	-	6
+oplus_network_dns_hook.ko	蜂窝与网络	1	1	0	-	0	291	411	-	32440	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	4
+oplus_network_dns_optimizer.ko	蜂窝与网络	1	1	0	-	0	292	412	-	151792	unresolved	-	11
+oplus_network_esim.ko	蜂窝与网络	1	1	0	-	0	293	413	-	45768	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	6
+oplus_network_fast_bwe.ko	蜂窝与网络	1	1	0	-	0	294	414	-	29296	unresolved	-	6
+oplus_network_game_first.ko	蜂窝与网络	1	1	0	-	0	295	415	-	24448	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	2
+oplus_network_kernel_state_monitor.ko	蜂窝与网络	1	1	0	-	0	296	416	-	26304	unresolved	-	2
+oplus_network_linkpower_module.ko	蜂窝与网络	1	1	0	-	0	297	417	-	343360	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	12
+oplus_network_oem_qmi.ko	蜂窝与网络	1	1	0	-	0	298	418	-	31640	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	3
+oplus_network_qr_scan.ko	蜂窝与网络	1	1	0	-	0	299	419	-	29192	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	2
+oplus_network_rf_cable_monitor.ko	蜂窝与网络	1	1	0	-	0	300	420	-	33496	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	3
+oplus_network_satellite_hl7603.ko	蜂窝与网络	1	1	0	-	0	301	421	-	8240	unresolved	-	0
+oplus_network_satellite.ko	蜂窝与网络	1	1	0	-	0	302	422	-	81856	unresolved	-	5
+oplus_network_satellite_rpc.ko	蜂窝与网络	1	1	0	-	0	303	423	-	106456	unresolved	-	5
+oplus_network_satellite_rsmc.ko	蜂窝与网络	1	1	0	-	0	304	424	-	190584	unresolved	-	8
+oplus_network_sched.ko	蜂窝与网络	1	1	0	-	0	305	-	-	44320	unresolved	-	2
+oplus_network_score.ko	蜂窝与网络	1	1	0	-	0	306	425	-	69120	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	5
+oplus_network_sim_detect.ko	蜂窝与网络	1	1	0	-	0	307	426	-	16728	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	2
+oplus_network_sk_predict.ko	蜂窝与网络	1	1	0	-	0	308	427	-	25224	unresolved	-	4
+oplus_network_snapshot.ko	蜂窝与网络	1	1	0	-	0	309	428	-	56600	unresolved	-	6
+oplus_network_stats_calc.ko	蜂窝与网络	1	1	0	-	0	310	429	-	24368	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	5
+oplus_network_tcpdump_enhance.ko	蜂窝与网络	1	1	0	-	0	311	430	-	29976	unresolved	-	4
+oplus_network_tuning.ko	蜂窝与网络	1	1	0	-	0	312	431	-	97200	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	4
+oplus_network_vip_task.ko	蜂窝与网络	1	1	0	-	0	313	432	-	43064	unresolved	-	5
+oplus_network_vnet.ko	蜂窝与网络	1	1	0	-	0	314	433	-	38896	build token	vendor/oplus/kernel/network/oplus_local_modules.bzl	3
+oplus_patch.ko	启动、诊断与稳定性	1	1	0	-	0	315	434	-	33504	build token	vendor/oplus/kernel/patch/oplus_local_modules.bzl	9
+oplus_power_hook.ko	充电、温控与供电	1	1	0	-	0	316	435	-	66288	build token	vendor/oplus/kernel/power/power_hook/oplus_local_modules.bzl	4
+oplus_rpmh_statics.ko	充电、温控与供电	1	1	0	-	0	317	436	-	23064	build token	vendor/oplus/kernel/power/rpmh/oplus_local_modules.bzl	0
+oplus_secure_common.ko	安全与可信执行	1	1	0	-	0	318	437	-	45264	build token	vendor/oplus/secure/common/bsp/drivers/oplus_secure_common/oplus_local_modules.bzl	3
+oplus_secure_guard_new.ko	安全与可信执行	1	1	0	-	0	319	438	-	79896	build token	vendor/oplus/kernel/secureguard/gki2.0/rootguard_new/oplus_local_modules.bzl	5
+oplus_sensor_deviceinfo.ko	传感器与红外	1	1	0	-	0	320	439	-	137728	build token	vendor/oplus/sensor/kernel/qcom/oplus_local_modules.bzl	5
+oplus_sensor_feedback.ko	传感器与红外	1	1	0	-	0	321	440	-	57624	build token	vendor/oplus/sensor/kernel/qcom/oplus_local_modules.bzl	2
+oplus_sensor_interact.ko	传感器与红外	1	1	0	-	0	322	441	-	46584	build token	vendor/oplus/sensor/kernel/qcom/oplus_local_modules.bzl	4
+oplus_sensor_ir_core.ko	传感器与红外	1	1	0	-	0	323	442	-	32760	build token	vendor/oplus/sensor/kernel/qcom/oplus_local_modules.bzl	5
+oplus_sensor_kookong_ir_spi.ko	传感器与红外	1	1	0	-	0	324	443	-	18880	build token	vendor/oplus/sensor/kernel/qcom/oplus_local_modules.bzl	3
+oplus_standby_netlink.ko	蜂窝与网络	1	1	0	-	0	325	444	-	23632	build token	vendor/oplus/kernel/power/standby_netlink/oplus_local_modules.bzl	2
+oplus_sys_hans.ko	CPU 调度、频率与 IPC	1	1	0	-	0	326	445	-	45288	build token	vendor/oplus/kernel/hans/oplus_local_modules.bzl	4
+oplus_sys_stability_helper.ko	启动、诊断与稳定性	1	1	0	-	0	327	446	-	34584	build token	vendor/oplus/kernel/framework_stability/oplus_stability_helper/oplus_local_modules.bzl	6
+oplus_vip_binder.ko	CPU 调度、频率与 IPC	1	1	0	-	0	328	447	-	163432	build token	vendor/oplus/kernel/ipc/oplus_local_modules.bzl	13
+oplus_wificapcenter.ko	Wi-Fi 与蓝牙	1	1	0	-	0	329	448	-	29432	build token	vendor/oplus/kernel/wifi/oplus_local_modules.bzl	3
+oplus_wifi_wsa.ko	Wi-Fi 与蓝牙	1	1	0	-	0	330	449	-	22968	build token	vendor/oplus/kernel/wifi/oplus_local_modules.bzl	0
+thermal_pa_adc.ko	充电、温控与供电	1	1	0	-	0	331	450	-	15896	build token	vendor/oplus/kernel/cpu/thermal/oplus_local_modules.bzl	0
+qca_cld3_kiwi_v2.ko	Wi-Fi 与蓝牙	0	1	0	-	0	332,443	-	-	19226288	dynamic	vendor/qcom/opensource/wlan/qcacld-3.0/wlan_qcacld3_modules.bzl	38
+qca_cld3_qca6750.ko	Wi-Fi 与蓝牙	0	1	0	-	0	333,444	-	-	17087832	dynamic	vendor/qcom/opensource/wlan/qcacld-3.0/wlan_qcacld3_modules.bzl	37
+qca_cld3_peach.ko	Wi-Fi 与蓝牙	0	1	0	-	0	334,445	-	-	18941560	dynamic	vendor/qcom/opensource/wlan/qcacld-3.0/wlan_qcacld3_modules.bzl	38
+cnss2.ko	Wi-Fi 与蓝牙	0	1	0	-	0	335,446	-	-	868872	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	18
+icnss2.ko	Wi-Fi 与蓝牙	0	1	0	-	0	336,447	-	-	482776	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	15
+cnss_plat_ipc_qmi_svc.ko	Wi-Fi 与蓝牙	0	1	0	-	0	337,448	-	-	50352	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	2
+wlan_firmware_service.ko	Wi-Fi 与蓝牙	0	1	0	-	0	338,449	-	-	93336	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	0
+cnss_nl.ko	Wi-Fi 与蓝牙	0	1	0	-	0	339,450	-	-	15832	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	0
+cnss_prealloc.ko	Wi-Fi 与蓝牙	0	1	0	-	0	340,451	-	-	21040	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	3
+cnss_utils.ko	Wi-Fi 与蓝牙	0	1	0	-	0	341,452	-	-	33288	build token	vendor/qcom/opensource/wlan/platform/wlan_platform_modules.bzl	6
+q6_notifier_dlkm.ko	音频与 DSP	0	1	0	-	0	342,385,453,496	-	-	40136	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	3
+spf_core_dlkm.ko	音频与 DSP	0	1	0	-	0	343,386,454,497	-	-	37304	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+audpkt_ion_dlkm.ko	音频与 DSP	0	1	0	-	0	344,387,455,498	-	-	40848	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+gpr_dlkm.ko	音频与 DSP	0	1	0	-	0	345,388,456,499	-	-	50560	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	3
+audio_pkt_dlkm.ko	音频与 DSP	0	1	0	-	0	346,389,457,500	-	-	51824	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+q6_dlkm.ko	音频与 DSP	0	1	0	-	0	347,390,458,501	-	-	16376	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	0
+adsp_loader_dlkm.ko	音频与 DSP	0	1	0	-	0	348,391,459,502	-	-	35536	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+audio_prm_dlkm.ko	音频与 DSP	0	1	0	-	0	349,392,460,503	-	-	35864	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+q6_pdr_dlkm.ko	音频与 DSP	0	1	0	-	0	350,393,461,504	-	-	13376	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	0
+pinctrl_lpi_dlkm.ko	音频与 DSP	0	1	0	-	0	351,394,462,505	-	-	46408	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+swr_dlkm.ko	音频与 DSP	0	1	0	-	0	352,395,463,506	-	-	64488	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	7
+swr_ctrl_dlkm.ko	音频与 DSP	0	1	0	-	0	353,396,464,507	-	-	150312	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	10
+snd_event_dlkm.ko	音频与 DSP	0	1	0	-	0	354,397,465,508	-	-	25104	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+wcd_core_dlkm.ko	音频与 DSP	0	1	0	-	0	355,398,466,509	-	-	77128	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+mbhc_dlkm.ko	音频与 DSP	0	1	0	-	0	356,399,467,510	-	-	144888	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+sdca_registers_dlkm.ko	音频与 DSP	0	1	0	-	0	357,400,468,511	-	-	25992	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	3
+wcd9xxx_dlkm.ko	音频与 DSP	0	1	0	-	0	358,401,469,512	-	-	53784	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+stub_dlkm.ko	音频与 DSP	0	1	0	-	0	359,402,470,513	-	-	13856	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+machine_dlkm.ko	音频与 DSP	0	1	0	-	0	360,403,471,514	-	-	193456	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	5
+swr_haptics_dlkm.ko	马达与触觉	0	1	0	-	0	361,404,472,515	-	-	45416	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+hdmi_dlkm.ko	音频与 DSP	0	1	0	-	0	362,405,473,516	-	-	46008	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+lpass_cdc_wsa2_macro_dlkm.ko	音频与 DSP	0	1	0	-	0	363,406,474,517	-	-	214240	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+lpass_cdc_wsa_macro_dlkm.ko	音频与 DSP	0	1	0	-	0	364,407,475,518	-	-	220984	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+lpass_cdc_va_macro_dlkm.ko	音频与 DSP	0	1	0	-	0	365,408,476,519	-	-	136376	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	3
+lpass_cdc_rx_macro_dlkm.ko	音频与 DSP	0	1	0	-	0	366,409,477,520	-	-	228432	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	3
+lpass_cdc_tx_macro_dlkm.ko	音频与 DSP	0	1	0	-	0	367,410,478,521	-	-	140504	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+lpass_cdc_dlkm.ko	音频与 DSP	0	1	0	-	0	368,411,479,522	-	-	123304	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	1
+wsa884x_dlkm.ko	音频与 DSP	0	1	0	-	0	369,412,480,523	-	-	154176	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	6
+wsa883x_dlkm.ko	音频与 DSP	0	1	0	-	0	370,413,481,524	-	-	104712	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	5
+wcd937x_dlkm.ko	音频与 DSP	0	1	0	-	0	371,414,482,525	-	-	264648	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	3
+wcd937x_slave_dlkm.ko	音频与 DSP	0	1	0	-	0	372,415,483,526	-	-	32280	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+wcd938x_dlkm.ko	音频与 DSP	0	1	0	-	0	373,416,484,527	-	-	259800	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+wcd938x_slave_dlkm.ko	音频与 DSP	0	1	0	-	0	374,417,485,528	-	-	32952	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+wcd9378_dlkm.ko	音频与 DSP	0	1	0	-	0	375,418,486,529	-	-	568872	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+wcd9378_slave_dlkm.ko	音频与 DSP	0	1	0	-	0	376,419,487,530	-	-	32224	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+swr_dmic_dlkm.ko	音频与 DSP	0	1	0	-	0	377,420,488,531	-	-	47000	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	2
+wcd939x_dlkm.ko	音频与 DSP	0	1	0	-	0	378,421,489,532	-	-	374584	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+wcd939x_slave_dlkm.ko	音频与 DSP	0	1	0	-	0	379,422,490,533	-	-	33016	build token	vendor/qcom/opensource/audio-kernel/audio_modules.bzl	4
+oplus_audio_extend.ko	音频与 DSP	0	1	0	-	0	380,423,491,534	-	-	26672	build token	vendor/oplus/kernel/audio/build.mk	0
+oplus_audio_tfa98xx_v6.ko	音频与 DSP	0	1	0	-	0	381,424,492,535	-	-	517080	build token	vendor/oplus/kernel/audio/build.mk	14
+oplus_audio_sipa.ko	音频与 DSP	0	1	0	-	0	382,425,493,536	-	-	190984	build token	vendor/oplus/kernel/audio/build.mk	8
+oplus_audio_sipa_tuning.ko	音频与 DSP	0	1	0	-	0	383,426,494,537	-	-	39832	build token	vendor/oplus/kernel/audio/build.mk	3
+oplus_audio_aw882xx.ko	音频与 DSP	0	1	0	-	0	384,427,495,538	-	-	422344	build token	vendor/oplus/kernel/audio/build.mk	13
+qcedev-mod_dlkm.ko	安全与可信执行	0	1	0	-	0	428,569	-	-	136624	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	11
+qcrypto-msm_dlkm.ko	安全与可信执行	0	1	0	-	0	429,570	-	-	136648	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	14
+qce50_dlkm.ko	安全与可信执行	0	1	0	-	0	430,571	-	-	133392	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	9
+qrng_dlkm.ko	安全与可信执行	0	1	0	-	0	431,572	-	-	27288	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	3
+hdcp_qseecom_dlkm.ko	安全与可信执行	1	1	0	-	0	432,573	-	-	86072	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	2
+smmu_proxy_dlkm.ko	安全与可信执行	0	1	0	-	0	433,574	-	-	30440	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	4
+smcinvoke_dlkm.ko	安全与可信执行	1	1	0	-	0	434,575	451,457	-	273760	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	10
+tz_log_dlkm.ko	安全与可信执行	1	1	0	-	0	435,576	-	-	51176	build token	vendor/qcom/opensource/securemsm-kernel/build/sun.bzl	2
+synx-driver.ko	GPU、视频与同步	1	1	0	-	0	436,579	-	-	325344	build token	vendor/qcom/opensource/synx-kernel/pineapple.bzl	13
+ipclite.ko	GPU、视频与同步	1	1	0	-	0	437,580	-	-	133200	build token	vendor/qcom/opensource/synx-kernel/pineapple.bzl	3
+ipclite_test.ko	GPU、视频与同步	0	1	0	-	0	438,581	-	-	66136	build token	vendor/qcom/opensource/synx-kernel/pineapple.bzl	3
+ubwcp.ko	GPU、视频与同步	0	1	0	-	0	439,585	-	-	305160	unresolved	-	13
+btpower.ko	Wi-Fi 与蓝牙	0	1	0	-	0	440,539	-	-	124680	build token	vendor/qcom/opensource/bt-kernel/target.bzl	7
+bt_fm_slim.ko	Wi-Fi 与蓝牙	0	1	0	-	0	441,540	-	-	48552	build token	vendor/qcom/opensource/bt-kernel/target.bzl	4
+radio-i2c-rtc6226-qca.ko	Wi-Fi 与蓝牙	0	1	0	-	0	442,541	-	-	84488	build token	vendor/qcom/opensource/bt-kernel/target.bzl	8
+camera.ko	相机	0	1	0	-	0	542	-	-	17629880	build token	vendor/qcom/opensource/camera-kernel/camera_modules.bzl	31
+gsim.ko	蜂窝与网络	0	1	0	-	0	543	-	-	530008	build token	vendor/qcom/opensource/dataipa/define_modules.bzl	9
+ipam.ko	蜂窝与网络	0	1	0	-	0	544	-	-	6456896	build token	vendor/qcom/opensource/dataipa/define_modules.bzl	32
+ipanetm.ko	蜂窝与网络	0	1	0	-	0	545	-	-	13000	build token	vendor/qcom/opensource/dataipa/define_modules.bzl	0
+rmnet_core.ko	蜂窝与网络	0	1	0	-	0	546	-	-	431232	build token	vendor/qcom/opensource/datarmnet/define_modules.bzl	15
+rmnet_ctl.ko	蜂窝与网络	0	1	0	-	0	547	-	-	25536	build token	vendor/qcom/opensource/datarmnet/define_modules.bzl	2
+rmnet_offload.ko	蜂窝与网络	0	1	0	-	0	548	-	-	40112	build token	vendor/qcom/opensource/datarmnet-ext/offload/define_offload.bzl	3
+rmnet_perf_tether.ko	蜂窝与网络	0	1	0	-	0	549	-	-	26744	build token	vendor/qcom/opensource/datarmnet-ext/perf_tether/define_perf_tether.bzl	3
+rmnet_perf.ko	蜂窝与网络	0	1	0	-	0	550	-	-	37440	build token	vendor/qcom/opensource/datarmnet-ext/perf/define_perf.bzl	2
+rmnet_wlan.ko	蜂窝与网络	0	1	0	-	0	551,556	-	-	87264	build token	vendor/qcom/opensource/datarmnet-ext/wlan/define_wlan.bzl	7
+rmnet_mem.ko	蜂窝与网络	0	1	0	-	0	552	-	-	37688	build token	vendor/qcom/opensource/datarmnet-ext/mem/define_mem.bzl	5
+rmnet_shs.ko	蜂窝与网络	0	1	0	-	0	553	-	-	304560	build token	vendor/qcom/opensource/datarmnet-ext/shs/define_shs.bzl	14
+rmnet_aps.ko	蜂窝与网络	0	1	0	-	0	554	-	-	49824	build token	vendor/qcom/opensource/datarmnet-ext/aps/define_aps.bzl	6
+rmnet_sch.ko	蜂窝与网络	0	1	0	-	0	555	-	-	18712	build token	vendor/qcom/opensource/datarmnet-ext/sch/define_sch.bzl	0
+msm_drm.ko	显示与图像	1	1	0	-	0	557	452	-	7879176	build token	vendor/qcom/opensource/display-drivers/target.bzl	37
+frpc-adsprpc.ko	音频与 DSP	0	1	0	-	0	558	-	-	709712	build token	vendor/qcom/opensource/dsp-kernel/define_modules.bzl	12
+cdsp-loader.ko	音频与 DSP	0	1	0	-	0	559	-	-	18816	build token	vendor/qcom/opensource/dsp-kernel/define_modules.bzl	0
+stm_st54se_gpio.ko	指纹与近场通信	0	1	0	-	0	560	-	-	20840	build token	vendor/st/opensource/eSE-driver/define_modules.bzl	2
+msm-eva.ko	GPU、视频与同步	0	1	0	-	0	561	-	-	910272	build token	vendor/qcom/opensource/eva-kernel/pineapple.bzl	17
+qbt_handler.ko	指纹与近场通信	0	1	0	-	0	562	-	-	64672	unresolved	-	6
+msm_ext_display.ko	显示与图像	1	1	0	-	0	563	453	-	27496	build token	vendor/qcom/opensource/mm-drivers/msm_ext_display/define_msm_ext_display.bzl	3
+sync_fence.ko	GPU、视频与同步	1	1	0	-	0	564	454	-	43416	build token	vendor/qcom/opensource/mm-drivers/sync_fence/define_sync_fence.bzl	10
+msm_hw_fence.ko	GPU、视频与同步	1	1	0	-	0	565	455	-	256200	build token	vendor/qcom/opensource/mm-drivers/hw_fence/define_hw_fence.bzl	7
+msm-mmrm.ko	GPU、视频与同步	1	1	0	-	0	566	456	-	100416	build token	vendor/qcom/opensource/mmrm-driver/target.bzl	6
+stm_nfc_i2c.ko	指纹与近场通信	0	1	0	-	0	567	-	-	53032	build token	vendor/st/opensource/driver/define_modules.bzl	3
+nxp-nci.ko	指纹与近场通信	0	1	0	-	0	568	-	-	96784	build token	vendor/nxp/opensource/driver/define_modules.bzl	7
+spcom.ko	安全与可信执行	0	1	0	-	0	577	-	-	173776	build token	vendor/qcom/opensource/spu-kernel/target.bzl	11
+spss_utils.ko	安全与可信执行	0	1	0	-	0	578	-	-	62320	build token	vendor/qcom/opensource/spu-kernel/target.bzl	5
+nt36xxx-i2c.ko	触控与按键	0	1	0	-	0	582	-	-	231920	unresolved	-	9
+goodix_ts.ko	触控与按键	0	1	0	-	0	583	-	-	346864	in-tree candidate	drivers/input/touchscreen/Makefile	14
+atmel_mxt_ts.ko	触控与按键	0	1	0	-	0	584	-	-	71512	in-tree candidate	drivers/input/touchscreen/Makefile	3
+msm_video.ko	GPU、视频与同步	0	1	0	-	0	586	-	-	1487584	build token	vendor/qcom/opensource/video-driver/target.bzl	13
+msm_kgsl.ko	GPU、视频与同步	0	1	0	-	0	587	-	-	3300176	build token	vendor/qcom/opensource/graphics-kernel/build/kgsl_defs.bzl	41
+oplus_sync_fence.ko	GPU、视频与同步	0	1	0	-	0	588	-	-	39592	build token	vendor/qcom/opensource/graphics-kernel/oplus_sync_fence/define_oplus_sync_fence.bzl	9
+gzvm.ko	GKI	0	0	1	-	0	-	-	1	93817	GKI	kernel/arch/arm64/geniezone/gzvm.ko	11
+kheaders.ko	GKI	0	0	1	-	0	-	-	2	4029849	GKI	kernel/kernel/kheaders.ko	0
+zsmalloc.ko	GKI	0	0	1	-	0	-	-	3	52969	GKI	kernel/mm/zsmalloc.ko	10
+libarc4.ko	GKI	0	0	1	-	0	-	-	4	11009	GKI	kernel/lib/crypto/libarc4.ko	0
+zram.ko	GKI	0	0	1	-	0	-	-	5	62129	GKI	kernel/drivers/block/zram/zram.ko	16
+mii.ko	GKI	0	0	1	-	0	-	-	6	30657	GKI	kernel/drivers/net/mii.ko	0
+can-dev.ko	GKI	0	0	1	-	0	-	-	7	98769	GKI	kernel/drivers/net/can/dev/can-dev.ko	8
+vcan.ko	GKI	0	0	1	-	0	-	-	8	61377	GKI	kernel/drivers/net/can/vcan.ko	1
+slcan.ko	GKI	0	0	1	-	0	-	-	9	79497	GKI	kernel/drivers/net/can/slcan/slcan.ko	4
+ppp_generic.ko	GKI	0	0	1	-	0	-	-	10	157297	GKI	kernel/drivers/net/ppp/ppp_generic.ko	9
+bsd_comp.ko	GKI	0	0	1	-	0	-	-	11	21465	GKI	kernel/drivers/net/ppp/bsd_comp.ko	2
+ppp_deflate.ko	GKI	0	0	1	-	0	-	-	12	22473	GKI	kernel/drivers/net/ppp/ppp_deflate.ko	2
+ppp_mppe.ko	GKI	0	0	1	-	0	-	-	13	24905	GKI	kernel/drivers/net/ppp/ppp_mppe.ko	4
+pppox.ko	GKI	0	0	1	-	0	-	-	14	64457	GKI	kernel/drivers/net/ppp/pppox.ko	2
+pptp.ko	GKI	0	0	1	-	0	-	-	15	67009	GKI	kernel/drivers/net/ppp/pptp.ko	5
+slhc.ko	GKI	0	0	1	-	0	-	-	16	20649	GKI	kernel/drivers/net/slip/slhc.ko	3
+wwan.ko	GKI	0	0	1	-	0	-	-	17	100345	GKI	kernel/drivers/net/wwan/wwan.ko	8
+rtl8150.ko	GKI	0	0	1	-	0	-	-	18	70849	GKI	kernel/drivers/net/usb/rtl8150.ko	3
+r8152.ko	GKI	0	0	1	-	0	-	-	19	256897	GKI	kernel/drivers/net/usb/r8152.ko	16
+asix.ko	GKI	0	0	1	-	0	-	-	20	128473	GKI	kernel/drivers/net/usb/asix.ko	6
+ax88179_178a.ko	GKI	0	0	1	-	0	-	-	21	105289	GKI	kernel/drivers/net/usb/ax88179_178a.ko	3
+cdc_ether.ko	GKI	0	0	1	-	0	-	-	22	48337	GKI	kernel/drivers/net/usb/cdc_ether.ko	0
+cdc_eem.ko	GKI	0	0	1	-	0	-	-	23	50689	GKI	kernel/drivers/net/usb/cdc_eem.ko	1
+usbnet.ko	GKI	0	0	1	-	0	-	-	24	119105	GKI	kernel/drivers/net/usb/usbnet.ko	10
+cdc_ncm.ko	GKI	0	0	1	-	0	-	-	25	98769	GKI	kernel/drivers/net/usb/cdc_ncm.ko	4
+aqc111.ko	GKI	0	0	1	-	0	-	-	26	92729	GKI	kernel/drivers/net/usb/aqc111.ko	4
+r8153_ecm.ko	GKI	0	0	1	-	0	-	-	27	49345	GKI	kernel/drivers/net/usb/r8153_ecm.ko	0
+cdc-acm.ko	GKI	0	0	1	-	0	-	-	28	78009	GKI	kernel/drivers/usb/class/cdc-acm.ko	7
+usbserial.ko	GKI	0	0	1	-	0	-	-	29	88697	GKI	kernel/drivers/usb/serial/usbserial.ko	7
+ftdi_sio.ko	GKI	0	0	1	-	0	-	-	30	163609	GKI	kernel/drivers/usb/serial/ftdi_sio.ko	5
+hci_uart.ko	GKI	0	0	1	-	0	-	-	31	264801	GKI	kernel/drivers/bluetooth/hci_uart.ko	14
+btsdio.ko	GKI	0	0	1	-	0	-	-	32	102185	GKI	kernel/drivers/bluetooth/btsdio.ko	3
+btbcm.ko	GKI	0	0	1	-	0	-	-	33	51129	GKI	kernel/drivers/bluetooth/btbcm.ko	3
+btqca.ko	GKI	0	0	1	-	0	-	-	34	46737	GKI	kernel/drivers/bluetooth/btqca.ko	4
+8021q.ko	GKI	0	0	1	-	0	-	-	35	113681	GKI	kernel/net/8021q/8021q.ko	12
+can.ko	GKI	0	0	1	-	0	-	-	36	91233	GKI	kernel/net/can/can.ko	9
+can-raw.ko	GKI	0	0	1	-	0	-	-	37	84273	GKI	kernel/net/can/can-raw.ko	8
+can-bcm.ko	GKI	0	0	1	-	0	-	-	38	96849	GKI	kernel/net/can/can-bcm.ko	9
+can-gw.ko	GKI	0	0	1	-	0	-	-	39	83233	GKI	kernel/net/can/can-gw.ko	6
+bluetooth.ko	GKI	0	0	1	-	0	-	-	40	1409577	GKI	kernel/net/bluetooth/bluetooth.ko	22
+rfcomm.ko	GKI	0	0	1	-	0	-	-	41	238041	GKI	kernel/net/bluetooth/rfcomm/rfcomm.ko	15
+hidp.ko	GKI	0	0	1	-	0	-	-	42	128553	GKI	kernel/net/bluetooth/hidp/hidp.ko	11
+l2tp_core.ko	GKI	0	0	1	-	0	-	-	43	149817	GKI	kernel/net/l2tp/l2tp_core.ko	5
+l2tp_ppp.ko	GKI	0	0	1	-	0	-	-	44	111745	GKI	kernel/net/l2tp/l2tp_ppp.ko	5
+tipc.ko	GKI	0	0	1	-	0	-	-	45	841641	GKI	kernel/net/tipc/tipc.ko	24
+diag.ko	GKI	0	0	1	-	0	-	-	46	14825	GKI	kernel/net/tipc/diag.ko	0
+rfkill.ko	GKI	0	0	1	-	0	-	-	47	63929	GKI	kernel/net/rfkill/rfkill.ko	8
+6lowpan.ko	GKI	0	0	1	-	0	-	-	48	59353	GKI	kernel/net/6lowpan/6lowpan.ko	1
+nhc_dest.ko	GKI	0	0	1	-	0	-	-	49	12081	GKI	kernel/net/6lowpan/nhc_dest.ko	0
+nhc_fragment.ko	GKI	0	0	1	-	0	-	-	50	12089	GKI	kernel/net/6lowpan/nhc_fragment.ko	0
+nhc_hop.ko	GKI	0	0	1	-	0	-	-	51	12081	GKI	kernel/net/6lowpan/nhc_hop.ko	0
+nhc_ipv6.ko	GKI	0	0	1	-	0	-	-	52	12081	GKI	kernel/net/6lowpan/nhc_ipv6.ko	0
+nhc_mobility.ko	GKI	0	0	1	-	0	-	-	53	12089	GKI	kernel/net/6lowpan/nhc_mobility.ko	0
+nhc_routing.ko	GKI	0	0	1	-	0	-	-	54	12081	GKI	kernel/net/6lowpan/nhc_routing.ko	0
+nhc_udp.ko	GKI	0	0	1	-	0	-	-	55	15505	GKI	kernel/net/6lowpan/nhc_udp.ko	0
+ieee802154_6lowpan.ko	GKI	0	0	1	-	0	-	-	56	64409	GKI	kernel/net/ieee802154/6lowpan/ieee802154_6lowpan.ko	3
+ieee802154.ko	GKI	0	0	1	-	0	-	-	57	281945	GKI	kernel/net/ieee802154/ieee802154.ko	9
+ieee802154_socket.ko	GKI	0	0	1	-	0	-	-	58	74553	GKI	kernel/net/ieee802154/ieee802154_socket.ko	5
+mac802154.ko	GKI	0	0	1	-	0	-	-	59	240433	GKI	kernel/net/mac802154/mac802154.ko	9
+nfc.ko	GKI	0	0	1	-	0	-	-	60	236465	GKI	kernel/net/nfc/nfc.ko	13
