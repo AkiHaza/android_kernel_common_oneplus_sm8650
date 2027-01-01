@@ -1,0 +1,71 @@
+diff --git a/drivers/ufs/core/ufshcd-priv.h b/drivers/ufs/core/ufshcd-priv.h
+--- a/drivers/ufs/core/ufshcd-priv.h
++++ b/drivers/ufs/core/ufshcd-priv.h
+@@ -7,0 +8 @@
++#include "ufs_trace_types.h"
+@@ -65,0 +67,7 @@
++
++typedef void (*ufshcd_query_trace_fn)(struct ufs_hba *, enum ufs_trace_str_t,
++				      struct utp_upiu_req *);
++int ufshcd_query_flag_ext(struct ufs_hba *hba, enum query_opcode opcode,
++			  enum flag_idn idn, u8 index, u8 selector, int timeout,
++			  bool *flag_res, ufshcd_query_trace_fn trace);
++
+diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
+--- a/drivers/ufs/core/ufshcd.c
++++ b/drivers/ufs/core/ufshcd.c
+@@ -3408 +3408 @@
+- * ufshcd_exec_dev_cmd - API for sending device management requests
++ * ufshcd_exec_dev_cmd_traced - API for sending device management requests
+@@ -3411,0 +3412 @@
++ * @trace: optional synchronous observer under the management lock
+@@ -3419,2 +3420,2 @@
+-static int ufshcd_exec_dev_cmd(struct ufs_hba *hba,
+-		enum dev_cmd_type cmd_type, int timeout)
++static int ufshcd_exec_dev_cmd_traced(struct ufs_hba *hba,
++		enum dev_cmd_type cmd_type, int timeout, ufshcd_query_trace_fn trace)
+@@ -3433 +3434,13 @@
+-	return ufshcd_issue_dev_cmd(hba, lrbp, tag, timeout);
++	if (trace)
++		trace(hba, UFS_QUERY_SEND, lrbp->ucd_req_ptr);
++	err = ufshcd_issue_dev_cmd(hba, lrbp, tag, timeout);
++	if (trace)
++		trace(hba, err ? UFS_QUERY_ERR : UFS_QUERY_COMP,
++		      (struct utp_upiu_req *)lrbp->ucd_rsp_ptr);
++	return err;
++}
++
++static int ufshcd_exec_dev_cmd(struct ufs_hba *hba,
++		enum dev_cmd_type cmd_type, int timeout)
++{
++	return ufshcd_exec_dev_cmd_traced(hba, cmd_type, timeout, NULL);
+@@ -3489 +3502 @@
+- * ufshcd_query_flag() - API function for sending flag query requests
++ * ufshcd_query_flag_ext() - API function for sending flag query requests
+@@ -3493,0 +3507,2 @@
++ * @selector: query selector
++ * @timeout: per-attempt timeout in milliseconds
+@@ -3494,0 +3510 @@
++ * @trace: synchronous UPIU observer, must not submit another command
+@@ -3499,2 +3515,3 @@
+-int ufshcd_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
+-			enum flag_idn idn, u8 index, bool *flag_res)
++int ufshcd_query_flag_ext(struct ufs_hba *hba, enum query_opcode opcode,
++			  enum flag_idn idn, u8 index, u8 selector, int timeout,
++			  bool *flag_res, ufshcd_query_trace_fn trace)
+@@ -3504,2 +3521 @@
+-	int err, selector = 0;
+-	int timeout = dev_cmd_timeout;
++	int err;
+@@ -3538 +3554 @@
+-	err = ufshcd_exec_dev_cmd(hba, DEV_CMD_TYPE_QUERY, timeout);
++	err = ufshcd_exec_dev_cmd_traced(hba, DEV_CMD_TYPE_QUERY, timeout, trace);
+@@ -3553,0 +3570,8 @@
++}
++EXPORT_SYMBOL_GPL(ufshcd_query_flag_ext);
++
++int ufshcd_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
++			enum flag_idn idn, u8 index, bool *flag_res)
++{
++	return ufshcd_query_flag_ext(hba, opcode, idn, index, 0,
++				     dev_cmd_timeout, flag_res, NULL);
