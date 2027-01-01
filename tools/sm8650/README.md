@@ -37,3 +37,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [一加 UFS 扩展预检](../../docs/sm8650/ufs-probe.md)使用 `ufs_probe.py` 在隔离副本编译四个扩展和临时 ACK 核心，用 `--require-kmi` 检查真实符号缺口。运行 `check_ufs_cases.py` 另行验证查询和休眠的主机模拟用例。
 
 给 UFS 预检添加 `--esi` 会同时启用 `--hooks`，对照实际 vmlinux 并编译独立 ESI 路径和 IPC 日志。用 `minidump_probe.py --cases` 继续检查 IPC 的两个厂商依赖和 DMA 迭代。详见[复现步骤和缺口](../../docs/sm8650/ufs-probe.md#esi-中断及日志链路)。
+
+[完整 UFS 主控和硬件加密预检](../../docs/sm8650/ufs-probe.md#完整主控和硬件加密)用 `ufs_host_probe.py --cases` 编译并链接六个主控对象的 LLVM 位码，检查 QTI、HWKM、TME、诊断依赖与 12 处 kCFI 调用。加 `--require-kmi` 检查全部缺口。已有 DDK 目标仍为 24 个模块。

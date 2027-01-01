@@ -1,6 +1,6 @@
 # PJD110 存储扩展预检
 
-2027-01-01，ACK 6.18.70，4 KiB。当前只验证了原厂 UFS 主机内的四个扩展对象和一个临时核心编译单元。**实际内核仍缺一个导出**。没有生成 ufs_qcom.ko，没有接入设备或修改启动镜像。
+2027-01-01，ACK 6.18.70，4 KiB。[完整主控预检](#完整主控和硬件加密)已覆盖原厂选中的六个对象。主控的 291 个外部引用中有 286 个匹配。以下按轮次记录，前几轮的数字仅对应当时的检查范围。没有生成 ufs_qcom.ko，没有接入设备或修改启动镜像。
 
 ## 复现步骤
 
@@ -79,7 +79,7 @@ CPU 上线使用[多实例接口](https://android.googlesource.com/kernel/common
 
 [DMA 缓冲区迭代器](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/dma-buf/dma-buf.c#66)在前进时转移引用，提前退出要释放当前引用。采用[内核自身的文件判断](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/dma-buf/dma-buf.c#1220)，[名称锁](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/drivers/dma-buf/dma-buf.c#2336)和[持锁 fence 迭代](https://android.googlesource.com/kernel/common/+/9a2b741e393318774a1b39b2dbc293e0415e9219/include/linux/dma-resv.h#294)。候选跳过争用中的 reservation 并限频报告，统计可能不完整。使用指针值作为原有去重哈希的输入，仍可能有哈希冲突。[主机模拟](../../tools/sm8650/minidump_cases.c)验证空列表、原子上下文、忙对象、1 到 1024 字节输出和提前截断时的引用及解锁。真实 panic 上下文的可睡眠性、DMA 列表锁、诊断缓冲生命周期和固件格式仍未验证。没有采集设备数据。
 
-### 当前已核对的内核接口
+### 第三轮已核对的内核接口
 
 | 在实际 System.map 中 | 当前 Module.symvers 缺失项 |
 |---|---|
@@ -87,3 +87,55 @@ CPU 上线使用[多实例接口](https://android.googlesource.com/kernel/common
 | 无，仅存在于隔离候选 | __tracepoint_android_vh_account_process_tick_gran、android_task_vendor_data_size、ufshcd_query_flag_ext |
 
 本表汇总 [Gunyah](gunyah.md)、[调度](sched-probe.md) 和本轮存储路径，按符号名去重。minidump 与 WALT 共用一个空间检查，IPC 的两个厂商导入已有候选提供者。表中七项只代表已经检查的范围。完整主机、ICE、时钟、互连和 IOMMU 仍可能引入其他需求。当前尚未改动 KMI 清单或发起新的 Kleaf 构建。
+
+## 完整主控和硬件加密
+
+第四轮以 [02c189489](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/02c1894897e8c57444a524175aa08ca51bd74e33) 复跑。以实际 4 KiB GKI 编译参数、已生成的 Pineapple 配置和原厂选择为输入。所有修改仍只作用于临时副本，未写入实际 ACK、KMI 清单或设备。
+
+### 复现和结果
+
+[联合预检](../../tools/sm8650/ufs_host_probe.py)使用前述 root、bin、msm61 及[调度预检](sched-probe.md)的 vendor、houji。原厂稀疏树需要缓存 include/linux 下的 crypto-qti-common.h、hwkm.h、tme_hwkm_master.h、tme_hwkm_master_defs.h 和 tmelog.h，以及 drivers/soc/qcom 下对应的源文件。缺失对象先经代理补齐，脚本运行期间禁止按需拉取。最后一条命令在本批实际 GKI 上应返回 1。
+
+```bash
+python3 -B -m unittest -v test_ufs_host_probe test_ufs_probe test_sched_probe test_check_callbacks test_verify_gunyah
+python3 -B check_ufs_cases.py "$root" "$msm61"
+python3 -B ufs_host_probe.py --cases "$root" "$bin" "$msm61" "$vendor" "$houji"
+python3 -B ufs_host_probe.py --cases --require-kmi "$root" "$bin" "$msm61" "$vendor" "$houji"
+```
+
+| 模块候选 | 源文件 | 位码导出 | 已匹配 / 外部引用 |
+|---|---:|---:|---:|
+| tmecom-intf | 3 | 9 | 32 / 32 |
+| hwkm | 1 | 2 | 11 / 11 |
+| crypto-qti | 2 | 12 | 18 / 18 |
+| ufshcd-crypto-qti | 1 | 1 | 12 / 12 |
+| ufs_qcom | 6 | 2 | 286 / 291 |
+
+多对象模块经 llvm-link 联合链接。统计按每组对象中可见的定义和外部引用去重。提供方来自实际 GKI、smem、socinfo、qcom-scm 和 phy-qcom-ufs 的符号表，以及 IPC、minidump、WALT 的 boost.c 和本表各候选的位码导出。没有把候选核心新增的接口算成已有导出。尚未进行 DDK 编译、modpost、最终 CRC、命名空间、签名、硬件或密钥操作。
+
+- 主控直接缺少 ufshcd_query_flag_ext 和 ufshcd_set_variant_ioctl 两个核心接口。诊断链路还缺 android_task_vendor_data_size。加上第三轮其余子系统的记录，全局去重后缺少八个内核导出。已复核其中四个见于实际 System.map，另外四个只在隔离候选中实现。
+- 另有三个厂商符号只定位到源码声明。[高通时钟](https://git.codelinaro.org/clo/la/kernel/qcom/-/blob/d08fc445800a9ed9466ffed45620a3e69cb43e36/drivers/clk/qcom/common.c#L657)提供 qcom_clk_set_flags，[一加设备信息](https://github.com/AkiHaza/android_kernel_modules_and_devicetree_oneplus_sm8650/blob/c951f93ec63fbee49d468ee2f9d93ac0e807da67/vendor/oplus/kernel/device_info/device_info/device_info.c#L350-L420)声明导出 register_device_proc 和 register_device_proc_for_ufsplus。需继续编译提供方并检查其自身依赖。
+
+### 主机接线
+
+[原厂设备树](https://github.com/AkiHaza/android_kernel_modules_and_devicetree_oneplus_sm8650/blob/c951f93ec63fbee49d468ee2f9d93ac0e807da67/kernel_platform/qcom/proprietary/devicetree/qcom/pineapple.dtsi#L1472-L1595)将 ufs_mem、两个 ICE 窗口、mcq_sqd 和 mcq_vs 分开，未单列 mcq。[资源候选](../../tools/sm8650/ufs-mcq.h)按控制器 QCFGPTR 和队列数推算配置窗口，保留显式 mcq 资源路径。四类操作寄存器间隔 0x40，队列步长 0x100。厂商窗口只有 16 字节，诊断读取受映射长度限制。模拟中的 9 和 32 个队列、0xe0 指针仅为边界输入，实机队列数、控制器读值和 DTBO 覆盖仍需核实。
+
+[临时核心补丁](../../tools/sm8650/patches/ufs-controller-probe.patch)在私有结构保存 ioctl 处理函数，并用读写信号量等待在途调用。原生和兼容 ioctl 共用分派，保留原有查询与监控命令检查。主控不再改写只读的 SCSI 模板。候选在固定版本的 android_quirks 中使用位 29 和 28，分别选择请求期间暂停 AHIT 与检查 HCE 回调错误。迁移到其他基线前需要复核位分配。未选后者的控制器保留原来的 HCE 返回策略。
+
+[主控适配](../../tools/sm8650/patches/ufs-host-probe.patch)将电源协商和变更通知分开，处理失败后的 POST_CHANGE 空参数及参考时钟撤回。复用 ACK 的 VCC 断电延迟，Toshiba 至少 5 毫秒。Pineapple 的 broken-ahit-wa 路径使用请求标签位图和 HID 禁用深度共同控制 AHIT，完成及异常释放重复处理同一标签时不重复恢复。控制器停止成功清空标签，保留仍有效的 HID 引用。实际超时后的迟到完成、复位并发、时序和功耗还需要验证。
+
+[主控回调](../../tools/sm8650/ufs-host-hooks.h)以 hba 为注册标识，五处注册失败逐级回滚，退出等待回调完成。合并原厂重复的收发统计入口，省去没有任何处理的空 TM 回调。QoS 请求按主机保存，调整工作队列、IPC、panic notifier 和 minidump 记录的释放。原厂的一些统计值、设备信息、HWKM 初始化标记仍是全局状态，尚不能断言多主机并发或卸载重载安全。
+
+### 加密链路和验证边界
+
+[ICE 和 QTI 补丁](../../tools/sm8650/patches/ufs-ice-probe.patch)按原厂 Pineapple 配置选择 HWKM，保留硬件包装密钥路径。要求实际配置启用 QTEE_SHM_BRIDGE，并检查共享内存分配、释放、缓存同步及 SCM 导入，避免头文件备用实现导致误判。通过块层 profile 接入操作，移除 ACK 已没有入口的旧裸密钥回调。控制器缺少 ICE、配置初始化失败或自检失败时返回错误。删除密钥及邮箱载荷日志，按请求分配响应，接收回调在返回前复制邮箱数据。固件应答格式、延迟响应与事务匹配、硬件复位后重新配置、实际文件加密和恢复均未验证。
+
+| 现有 vmlinux 调用点 | 数量 | 对照候选位码的 kCFI |
+|---|---:|---|
+| scsi_ioctl 原生及兼容 | 2 | 0xa24f003f |
+| blk_crypto_get_keyslot、blk_crypto_reprogram_all_keys、__blk_crypto_evict_key | 4 | 0x36e1792c |
+| blk_crypto_derive_sw_secret | 1 | 0xbcff77a7 |
+| UFS send_command、compl_command | 2 | 0x9794acbb |
+| UFS send_uic_command、check_int_errors、update_sdev | 3 | 0x4a4c9551、0x30ef9267、0x2355142b |
+
+另查临时 ACK 的 ioctl 注册原型 0xfd0220ab 和分派调用 0xa24f003f。12 处对照均使用当前二进制调用方和候选位码目标，后续仍要对最终模块复核。32 个 Python 测试、原有查询、扩展回调、ESI、DMA 迭代程序及新增[主控](../../tools/sm8650/ufs_host_cases.c)和[邮箱](../../tools/sm8650/ufs_mailbox_cases.c)模拟通过。后两者验证窗口长度和分配失败、五处撤回、主机隔离、HCE 错误、AHIT 嵌套和复位，以及 0 至 1025 字节合成响应、接收缓冲区生命周期、超时与中断。模拟未覆盖真实锁竞争或设备 I/O。
