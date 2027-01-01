@@ -1,0 +1,141 @@
+diff --git a/drivers/soc/qcom/msm_minidump.c b/drivers/soc/qcom/msm_minidump.c
+--- a/drivers/soc/qcom/msm_minidump.c
++++ b/drivers/soc/qcom/msm_minidump.c
+@@ -446 +446 @@
+-MODULE_IMPORT_NS(MINIDUMP);
++MODULE_IMPORT_NS("MINIDUMP");
+diff --git a/drivers/soc/qcom/minidump_log.c b/drivers/soc/qcom/minidump_log.c
+--- a/drivers/soc/qcom/minidump_log.c
++++ b/drivers/soc/qcom/minidump_log.c
+@@ -31,0 +32 @@
++#include "minidump_private.h"
+@@ -390 +391 @@
+-void md_current_stack_notifer(void *ignore, bool preempt,
++static void md_current_stack_notifer(void *ignore, bool preempt,
+@@ -400 +401 @@
+-void md_current_stack_ipi_handler(void *data)
++static void md_current_stack_ipi_handler(void *data)
+@@ -725 +726 @@
+-	unsigned int nr_running;
++	unsigned int nr_queued;
+@@ -739 +740 @@
+-	nr_running = my_q->nr_running;
++	nr_queued = my_q->nr_queued;
+@@ -741,2 +742,2 @@
+-	seq_buf_printf(md_runq_seq_buf, "%s: %d process is grouping\n",
+-				   status, nr_running);
++	seq_buf_printf(md_runq_seq_buf, "%s: %u queued entities in group\n",
++				   status, nr_queued);
+@@ -984,0 +986 @@
++	bool have_walt_space = android_task_vendor_data_size() >= sizeof(*wts);
+@@ -998,2 +1000,2 @@
+-			       "CFS has %d process\n",
+-			       cfs->nr_running);
++			       "CFS has %u queued entities\n",
++			       cfs->nr_queued);
+@@ -1036,3 +1038,7 @@
+-		wts = (struct walt_task_struct *)android_task_vendor_data(t);
+-		seq_buf_printf(md_runq_seq_buf, "%17llu", wts->last_enqueued_ts);
+-		seq_buf_printf(md_runq_seq_buf, "%16llu", wts->last_sleep_ts);
++		if (have_walt_space) {
++			wts = android_task_vendor_data(t);
++			seq_buf_printf(md_runq_seq_buf, "%17llu", READ_ONCE(wts->last_enqueued_ts));
++			seq_buf_printf(md_runq_seq_buf, "%16llu", READ_ONCE(wts->last_sleep_ts));
++		} else {
++			seq_buf_printf(md_runq_seq_buf, "%17s%16s", "unavailable", "unavailable");
++		}
+diff --git a/drivers/soc/qcom/minidump_memory.c b/drivers/soc/qcom/minidump_memory.c
+--- a/drivers/soc/qcom/minidump_memory.c
++++ b/drivers/soc/qcom/minidump_memory.c
+@@ -27 +26,0 @@
+-#include <linux/qcom_dma_heap.h>
+@@ -166,4 +165,2 @@
+-	show_val_kb(m, "Bounce:         ",
+-		    global_zone_page_state(NR_BOUNCE));
+-	show_val_kb(m, "WritebackTmp:   ",
+-		    global_node_page_state(NR_WRITEBACK_TEMP));
++	show_val_kb(m, "Bounce:         ", 0);
++	show_val_kb(m, "WritebackTmp:   ", 0);
+@@ -284 +281 @@
+-bool md_register_memory_dump(int size, char *name)
++static bool md_register_memory_dump(int size, char *name)
+@@ -333 +330 @@
+-bool md_unregister_memory_dump(char *name)
++static bool md_unregister_memory_dump(char *name)
+@@ -406 +403 @@
+-bool is_page_owner_enabled(void)
++static bool is_page_owner_enabled(void)
+@@ -445,2 +442 @@
+-	if ((page->flags &
+-		((1UL << PG_lru) | (1UL << PG_swapbacked))))
++	if (folio_test_lru(page_folio(page)) || folio_test_swapbacked(page_folio(page)))
+@@ -496 +492 @@
+-				if (page->flags & (1UL << PG_swapbacked))
++				if (folio_test_swapbacked(page_folio(page)))
+@@ -500,2 +496,2 @@
+-				if ((page->flags & (1UL << PG_lru)) &&
+-					~(page->flags & (1UL << PG_swapbacked)))
++				if (folio_test_lru(page_folio(page)) &&
++				    !folio_test_swapbacked(page_folio(page)))
+@@ -1087 +1083 @@
+-static int dump_bufinfo(const struct dma_buf *buf_obj, void *private)
++static int dump_bufinfo(struct dma_buf *buf_obj, void *private)
+@@ -1101,3 +1097,4 @@
+-	ret = dma_resv_lock(buf_obj->resv, NULL);
+-	if (ret)
+-		goto err;
++	if (!dma_resv_trylock(buf_obj->resv))
++		return -EBUSY;
++
++	spin_lock(&buf_obj->name_lock);
+@@ -1113,0 +1111 @@
++	spin_unlock(&buf_obj->name_lock);
+@@ -1116 +1114 @@
+-		goto err;
++		goto unlock;
+@@ -1121,2 +1118,0 @@
+-		if (!dma_fence_get_rcu(fence))
+-			continue;
+@@ -1131,2 +1127 @@
+-			goto err;
+-		dma_fence_put(fence);
++			goto unlock;
+@@ -1140 +1135 @@
+-		goto err;
++		goto unlock;
+@@ -1149 +1144 @@
+-			goto err;
++			goto unlock;
+@@ -1165,0 +1161,2 @@
++unlock:
++	dma_resv_unlock(buf_obj->resv);
+@@ -1174,0 +1172 @@
++	struct dma_buf *dmabuf;
+@@ -1194,3 +1192,11 @@
+-	ret = get_dmabuf_debugfs_data(dump_bufinfo, (void *)&dma_buf_priv);
+-	if (ret)
+-		pr_err("Error occurred during dmabuf debugfs data collection!\n");
++	for (dmabuf = dma_buf_iter_begin(); dmabuf; dmabuf = dma_buf_iter_next(dmabuf)) {
++		ret = dump_bufinfo(dmabuf, &dma_buf_priv);
++		if (ret == -EBUSY) {
++			pr_warn_ratelimited("Skipped a busy DMA buffer during minidump\n");
++			continue;
++		}
++		if (ret) {
++			dma_buf_put(dmabuf);
++			break;
++		}
++	}
+@@ -1248 +1254 @@
+-	if (!qcom_is_dma_buf_file(file))
++	if (!is_dma_buf_file(file))
+@@ -1263 +1269 @@
+-	index = jhash(dmabuf, sizeof(struct dma_buf), DMA_BUF_HASH_SEED);
++	index = jhash(&dmabuf, sizeof(dmabuf), DMA_BUF_HASH_SEED);
+@@ -1274,0 +1281 @@
++	spin_lock(&dmabuf->name_lock);
+@@ -1282,0 +1290 @@
++	spin_unlock(&dmabuf->name_lock);
+@@ -1527 +1535 @@
+-MODULE_IMPORT_NS(DMA_BUF);
++MODULE_IMPORT_NS("DMA_BUF");
