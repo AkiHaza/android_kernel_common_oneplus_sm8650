@@ -70,6 +70,7 @@ def install(root):
     for name in ("Kconfig.io", "io_defconfig", "Kconfig.ufs", "ufs_defconfig"):
         link(dst / name, HERE / "ddk" / name, True)
     link(dst / "cpusys", HERE / "ddk/cpusys", True)
+    link(dst / "sched", HERE / "ddk/sched", True)
     for name, path in {
         "arm64": "arch/arm64/gunyah",
         "firmware": "drivers/firmware/qcom",

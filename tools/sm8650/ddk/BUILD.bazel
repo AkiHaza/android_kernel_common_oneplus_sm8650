@@ -446,3 +446,23 @@ filegroup(
     srcs = [":phy-qcom-ufs", ":phy-qcom-ufs-qmp-v4-pineapple"],
     visibility = ["//visibility:public"],
 )
+
+# Standalone stock sched-penalty has soft dependencies on WALT and
+# msm_performance. It uses only the ACK vendor hook and sysctl interfaces.
+ddk_module(
+    name = "sched-penalty",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["sched/penalty.c"],
+    out = "sched-penalty.ko",
+)
+
+filegroup(
+    name = "pineapple_early",
+    srcs = [
+        ":pineapple_platform",
+        ":pineapple_ufs_phy",
+        ":sched-penalty",
+    ],
+    visibility = ["//visibility:public"],
+)
