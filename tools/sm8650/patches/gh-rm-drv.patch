@@ -1,0 +1,6 @@
+diff --git a/include/linux/gunyah/gh_rm_drv.h b/include/linux/gunyah/gh_rm_drv.h
+--- a/include/linux/gunyah/gh_rm_drv.h
++++ b/include/linux/gunyah/gh_rm_drv.h
+@@ -477,0 +478,2 @@
++int gh_rm_mem_append(gh_memparcel_handle_t handle, u8 flags,
++		     struct gh_sgl_entry *sgl_entries, u32 n_sgl_entries);

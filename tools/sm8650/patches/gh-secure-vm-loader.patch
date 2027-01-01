@@ -1,0 +1,5 @@
+diff --git a/drivers/virt/gunyah/gh_secure_vm_loader.c b/drivers/virt/gunyah/gh_secure_vm_loader.c
+--- a/drivers/virt/gunyah/gh_secure_vm_loader.c
++++ b/drivers/virt/gunyah/gh_secure_vm_loader.c
+@@ -27,0 +28 @@
++#include "gh_secure_vm_loader.h"

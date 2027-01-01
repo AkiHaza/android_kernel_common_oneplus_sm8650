@@ -24,11 +24,25 @@ ddk_headers(
         "include/linux/gunyah/gh_dbl.h",
         "include/linux/gunyah/gh_errno.h",
         "include/linux/gunyah/gh_msgq.h",
-        "include/linux/gunyah/gh_rm_drv.h",
+        "overlay/linux/gunyah/gh_rm_drv.h",
+        "overlay/linux/gunyah/gh_common.h",
+        "include/linux/gunyah/gh_ctrl.h",
+        "include/linux/gunyah/gh_devices.h",
+        "include/linux/gunyah/gh_irq_lend.h",
+        "include/linux/gunyah/gh_mem_notifier.h",
+        "include/linux/gunyah/gh_panic_notifier.h",
+        "include/linux/gunyah/gh_vm.h",
+        "include/uapi/linux/gunyah_deprecated.h",
+        "include/trace/events/gh_virtio_backend.h",
+        "include/trace/events/gunyah.h",
+        "ack/drivers/virt/gunyah/rsc_mgr.h",
+        ":firmware_headers",
         "include/linux/gunyah/hcall_common.h",
     ],
     includes = [
+        "ack",
         "arch_include",
+        "include/uapi",
         "include",
     ],
 )
@@ -139,4 +153,117 @@ ddk_module(
     srcs = ["soc/mdt_loader.c"],
     deps = [":firmware_headers", ":qcom-scm"],
     out = "mdt_loader.ko",
+)
+
+_RM_DEPS = [
+    ":gunyah_headers",
+    ":gh_arm_drv",
+    ":gh_dbl",
+    ":gh_msgq",
+    ":qcom-scm",
+    ":secure_buffer",
+]
+
+ddk_module(
+    name = "gh_rm_drv",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "adapt/virt/gh_rm_core.c",
+        "virt/gh_devices.c",
+        "virt/gh_rm_drv_private.h",
+        "virt/gh_rm_iface.c",
+    ],
+    includes = ["virt"],
+    deps = _RM_DEPS,
+    out = "gh_rm_drv.ko",
+)
+
+ddk_module(
+    name = "gunyah_loader",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "adapt/virt/gh_main.c",
+        "adapt/virt/gh_proxy_sched.c",
+        "adapt/virt/gh_secure_vm_loader.c",
+        "virt/gh_private.h",
+        "virt/gh_proxy_sched.h",
+        "virt/gh_proxy_sched_trace.h",
+        "virt/gh_secure_vm_loader.h",
+        "virt/gh_secure_vm_virtio_backend.c",
+        "virt/gh_secure_vm_virtio_backend.h",
+        "virt/hcall_virtio.h",
+    ],
+    includes = ["virt"],
+    deps = _RM_DEPS + [":gh_rm_drv", ":mdt_loader"],
+    out = "gunyah_loader.ko",
+)
+
+ddk_module(
+    name = "gh_ctrl",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["virt/gh_ctrl.c", "virt/hcall_ctrl.h"],
+    deps = [":gunyah_headers"],
+    out = "gh_ctrl.ko",
+)
+
+ddk_module(
+    name = "gh_rm_booster",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "virt/gh_rm_booster.c",
+        "virt/gh_rm_booster.h",
+        "virt/gh_rm_drv_private.h",
+    ],
+    deps = [":gunyah_headers", ":gh_rm_drv"],
+    out = "gh_rm_booster.ko",
+)
+
+ddk_module(
+    name = "gh_mem_notifier",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["virt/gh_mem_notifier.c"],
+    deps = [":gunyah_headers", ":gh_rm_drv"],
+    out = "gh_mem_notifier.ko",
+)
+
+ddk_module(
+    name = "gh_irq_lend",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["virt/gh_irq_lend.c", "virt/gh_rm_drv_private.h"],
+    includes = ["overlay/linux/gunyah"],
+    deps = [":gunyah_headers", ":gh_rm_drv", ":gunyah_loader"],
+    out = "gh_irq_lend.ko",
+)
+
+ddk_module(
+    name = "gh_panic_notifier",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["virt/gh_panic_notifier.c"],
+    deps = _RM_DEPS + [":gh_rm_drv", ":gunyah_loader"],
+    out = "gh_panic_notifier.ko",
+)
+
+filegroup(
+    name = "pineapple_gunyah",
+    srcs = [
+        ":pineapple_gunyah_base",
+        ":qcom-scm",
+        ":secure_buffer",
+        ":mdt_loader",
+        ":gh_rm_drv",
+        ":gunyah_loader",
+        ":gh_ctrl",
+        ":gh_rm_booster",
+        ":gh_mem_notifier",
+        ":gh_irq_lend",
+        ":gh_panic_notifier",
+    ],
+    visibility = ["//visibility:public"],
 )

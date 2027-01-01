@@ -1,0 +1,11 @@
+diff --git a/drivers/virt/gunyah/gh_main.c b/drivers/virt/gunyah/gh_main.c
+--- a/drivers/virt/gunyah/gh_main.c
++++ b/drivers/virt/gunyah/gh_main.c
+@@ -243 +243 @@
+-void gh_destroy_vcpu(struct gh_vcpu *vcpu)
++static void gh_destroy_vcpu(struct gh_vcpu *vcpu)
+@@ -253 +253 @@
+-int gh_destroy_vm(struct gh_vm *vm)
++static int gh_destroy_vm(struct gh_vm *vm)
+@@ -991,0 +992 @@
++MODULE_DESCRIPTION("Qualcomm Gunyah VM loader");

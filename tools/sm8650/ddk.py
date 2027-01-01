@@ -13,6 +13,11 @@ PACKAGE = "device/oneplus/sm8650"
 
 
 PATCHED = {
+    "overlay/linux/gunyah/gh_rm_drv.h": "include/linux/gunyah/gh_rm_drv.h",
+    "adapt/virt/gh_rm_core.c": "drivers/virt/gunyah/gh_rm_core.c",
+    "adapt/virt/gh_main.c": "drivers/virt/gunyah/gh_main.c",
+    "adapt/virt/gh_proxy_sched.c": "drivers/virt/gunyah/gh_proxy_sched.c",
+    "adapt/virt/gh_secure_vm_loader.c": "drivers/virt/gunyah/gh_secure_vm_loader.c",
     "msgq/gh_msgq.c": "drivers/virt/gunyah/gh_msgq.c",
     "adapt/firmware/qcom_scm.c": "drivers/firmware/qcom/qcom_scm.c",
     "adapt/soc/secure_buffer.c": "drivers/soc/qcom/secure_buffer.c",
@@ -65,11 +70,16 @@ def install(root):
 
     # Only these vendor-specific interfaces take precedence over ACK headers.
     for header in (
+        "linux/gunyah/gh_common.h",
         "linux/firmware/qcom/qcom_scm.h",
         "linux/firmware/qcom/qcom_tzmem.h",
         "linux/soc/qcom/mdt_loader.h",
     ):
         link(dst / "overlay" / header, soc / "include" / header, True)
+
+    # Include the private declarations from the exact kernel providing RM.
+    rm_header = "drivers/virt/gunyah/rsc_mgr.h"
+    link(dst / "ack" / rm_header, root / "common" / rm_header, True)
 
     # Record the upstream revision plus the local adaptation.
     status = dst / "workspace_status.json"

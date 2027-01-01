@@ -1,0 +1,9 @@
+diff --git a/drivers/virt/gunyah/gh_proxy_sched.c b/drivers/virt/gunyah/gh_proxy_sched.c
+--- a/drivers/virt/gunyah/gh_proxy_sched.c
++++ b/drivers/virt/gunyah/gh_proxy_sched.c
+@@ -656 +656 @@
+-void gh_vcpu_work_function(struct work_struct *work)
++static void gh_vcpu_work_function(struct work_struct *work)
+@@ -718 +718 @@
+-int gh_vcpu_pm_notifier_call(struct notifier_block *nb, unsigned long action,
++static int gh_vcpu_pm_notifier_call(struct notifier_block *nb, unsigned long action,
