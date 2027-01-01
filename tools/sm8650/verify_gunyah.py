@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Check the Pineapple Gunyah dependency graph offline. Never load a module."""
+"""Check the Pineapple DDK dependency graph offline. Never load a module."""
 
 import argparse
 from graphlib import TopologicalSorter
@@ -31,6 +31,16 @@ SOURCES = {
     "gh_mem_notifier": ("virt/gh_mem_notifier.c",),
     "gh_irq_lend": ("virt/gh_irq_lend.c",),
     "gh_panic_notifier": ("virt/gh_panic_notifier.c",),
+}
+
+PLATFORM = {
+    "qcom_hwspinlock": ("hwspinlock/qcom_hwspinlock.c",),
+    "smem": ("adapt/soc/smem.c",),
+    "socinfo": ("adapt/soc/socinfo.c",),
+    "qcom-ipcc": ("adapt/mailbox/qcom-ipcc.c",),
+    "pinctrl-msm": ("adapt/pin/pinctrl-msm.c",),
+    "pinctrl-pineapple": ("adapt/pin/pinctrl-pineapple.c",),
+    "gh_tlmm_vm_mem_access": ("adapt/soc/gh_tlmm_vm_mem_access.c",),
 }
 
 
@@ -77,7 +87,7 @@ def compare_imports(name, imports, providers, declared):
     return required
 
 
-def read_module(path, package, release, scm, providers):
+def read_module(path, package, sources, release, scm, providers):
     name = normalize(path.stem)
     with path.open("rb") as f:
         header = f.read(20)
@@ -102,7 +112,7 @@ def read_module(path, package, release, scm, providers):
     symvers = path.with_name(path.stem + "_Module.symvers").read_text()
     require(crc_table(symvers) == exports, f"{name}: export CRCs differ from module symvers")
     expected = set()
-    for source in SOURCES[path.stem]:
+    for source in sources:
         expected.update(re.findall(r"^EXPORT_SYMBOL(?:_GPL)?\((\w+)\);",
                                    (package / source).read_text(), re.M))
     if name == "qcom_scm":
@@ -119,6 +129,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("bazel_bin", type=Path, help="Kleaf bazel-bin output directory")
+    parser.add_argument("--platform", action="store_true", help="check pineapple_platform")
     args = parser.parse_args()
     revisions = {name: rev for name, rev, _, _ in projects()}
     release = "6.18.70-android17-6-g" + revisions["common"][:12] + "-4k"
@@ -139,15 +150,24 @@ def main():
         require("CONFIG_CFI_PERMISSIVE=y" not in settings, f"{label}: permissive CFI")
         require(required <= settings, f"{label}: missing {sorted(required - settings)}")
     require(expected <= config, f"missing configuration {sorted(expected - config)}")
+    targets = SOURCES.copy()
+    if args.platform:
+        targets.update(PLATFORM)
+        io = set((device / "pineapple_io_config/out_dir/.config").read_text().splitlines())
+        inherited = {s for s in config if s.startswith("CONFIG_") and "=" in s}
+        additions = set((HERE / "ddk/io_defconfig").read_text().splitlines())
+        require(inherited <= io, f"IO config dropped settings: {sorted(inherited - io)}")
+        require(additions <= io, f"IO config missing settings: {sorted(additions - io)}")
+        require("CONFIG_CFI_PERMISSIVE=y" not in io, "IO config: permissive CFI")
     providers = {}
     for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
         value, symbol, owner, *_ = row.split()
         register(providers, normalize(owner), {symbol: int(value, 16)})
 
     modules = {}
-    for target in SOURCES:
+    for target, sources in targets.items():
         path = device / target / (target + ".ko")
-        modules[normalize(target)] = read_module(path, package, release, scm, providers)
+        modules[normalize(target)] = read_module(path, package, sources, release, scm, providers)
 
     graph = {}
     matched = external = exported = 0
