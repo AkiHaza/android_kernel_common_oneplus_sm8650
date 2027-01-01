@@ -159,7 +159,10 @@ def main():
     parser.add_argument("--modules", action="store_true", help="also build and verify the six Kbuild candidates")
     parser.add_argument("--power", action="store_true", help="include waffle_power in the six-module check")
     parser.add_argument("--waffle-sched", action="store_true", help="include the 12 additional PJD110 CPU modules")
+    parser.add_argument("--waffle-perf", action="store_true", help="also include msm_performance")
     args = parser.parse_args()
+    if args.waffle_perf:
+        args.waffle_sched = True
     if args.waffle_sched:
         args.power = True
     if args.power:

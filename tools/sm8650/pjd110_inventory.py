@@ -177,7 +177,9 @@ def ddk_selection(deps, candidates):
     if len(candidates) > len(expect):
         from waffle_sched import EXTRA
         expect.update(n + ".ko" for n in EXTRA)
-        require(len(deps) == 100, "extended CPU candidates require waffle_power")
+        if "msm_performance.ko" in candidates:
+            expect.add("msm_performance.ko")
+        require(len(deps) == 82 + len(expect), "extended CPU candidates require waffle_power")
     require(set(candidates) == expect, "review isolated Kbuild outputs")
     for power in (False, True):
         names = ddk_names(power)
@@ -202,7 +204,15 @@ def compare_build(args, tmp, report, order, hard, graph):
         waffle_sched.compare_stock(tmp / "ramdisk0", candidates)
     matched = hard & built.keys()
     needed = closure(matched, deps)
-    require(len(ddk.keys() & hard) == (74 if power else 54) and candidates.keys() <= hard
+    soft = candidates.keys() & {"msm_performance.ko"}
+    if soft:
+        from waffle_performance import check
+        check(tmp / "ramdisk0/msm_performance.ko")
+        check(candidates["msm_performance.ko"])
+        require(not soft & hard and "post: msm_performance" in
+                run("modinfo", "-F", "softdep", ddk["sched-penalty.ko"]).splitlines(),
+                "check sched_penalty soft dependency")
+    require(len(ddk.keys() & hard) == (74 if power else 54) and candidates.keys() - soft <= hard
             and needed - hard == {"icc-clk.ko"} and "icc-clk.ko" in deps["ufs_qcom.ko"],
             "early 6.18 dependencies changed")
     require("icc_clk" in {normalize(n) for n in run("modinfo", "-F", "depends", ddk["clk-qcom.ko"]).split(",")},
@@ -218,11 +228,17 @@ def compare_build(args, tmp, report, order, hard, graph):
         rows.append(f"{pos}\t{n}\t{kind}\t{len(graph[n])}\t{count}")
     (report / "pjd110-early.tsv").write_text("\n".join(rows) + "\n")
     (report / "matched-closure.txt").write_text("".join(n + "\n" for n in sorted(needed)))
-    print(f"{len(hard)} stock hard closure: {len(ddk.keys() & hard)} DDK, {len(candidates)} candidates, "
+    print(f"{len(hard)} stock hard closure: {len(ddk.keys() & hard)} DDK, {len(candidates.keys() & hard)} candidates, "
           f"{len(hard - matched)} pending.")
     print(f"The {len(matched)} matching names need {len(needed)} local modules including icc-clk.ko. "
           "Not a load order.")
     size_check(args.lz4, tmp, "partial-6.18", built, needed)
+    if soft:
+        expanded = closure(matched | soft, deps)
+        require(expanded - needed == soft, "review additional providers for msm_performance")
+        (report / "matched-with-performance.txt").write_text("".join(n + "\n" for n in sorted(expanded)))
+        print("Stock and candidate MSM performance exports, WALT, PMU and SCMI dependencies checked.")
+        size_check(args.lz4, tmp, "partial-with-performance", built, expanded)
 
 
 def inventory(args, tmp, report):

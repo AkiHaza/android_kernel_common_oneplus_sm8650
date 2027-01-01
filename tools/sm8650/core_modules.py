@@ -102,6 +102,9 @@ def write_kbuild(args, tmp, cache, files):
             if name in extras:
                 flags = defs + ["-I" + str((tmp / obj).parent)]
             lines.append(f"CFLAGS_{obj} += " + " ".join(flags))
+    if getattr(args, "waffle_perf", False):
+        import waffle_performance
+        lines.extend(waffle_performance.kbuild(tmp, args.msm61, enabled, defs))
     (tmp / "Kbuild").write_text("\n".join(lines) + "\n")
 
 
@@ -159,6 +162,9 @@ def check_modules(args, tmp, report):
     if getattr(args, "waffle_sched", False):
         from waffle_sched import EXTRA
         new.update(EXTRA)
+    if getattr(args, "waffle_perf", False):
+        import waffle_performance
+        new.add(waffle_performance.NAME)
     existing = ddk_names(getattr(args, "power", False))
     device = args.bin / "device/oneplus/sm8650"
     mods = tmp / "modules"
@@ -204,6 +210,8 @@ def check_modules(args, tmp, report):
     if getattr(args, "waffle_sched", False):
         from waffle_sched import check_edges
         check_edges(imports)
+    if getattr(args, "waffle_perf", False):
+        waffle_performance.check(mods / "msm_performance.ko")
     for name, refs in imports.items():
         compare_imports(name, refs, providers, deps[name])
     require(set(TopologicalSorter(deps).static_order()) == imports.keys(), "unexpected providers")
@@ -245,4 +253,7 @@ def candidates(args, out, cache, tools, elf, files, report):
     if getattr(args, "waffle_sched", False):
         import waffle_sched
         waffle_sched.check_calls(tools, elf, tmp / "modules")
+    if getattr(args, "waffle_perf", False):
+        import waffle_performance
+        waffle_performance.check_calls(tools, elf, tmp / "modules", args.bin / "device/oneplus/sm8650")
     check_modules(args, tmp, report)
