@@ -92,14 +92,13 @@ def prepare_sources(tmp, args, cpu):
     return [tmp / f for f in srcs] + [dest / "oem_sched/oem_fair.c", dest / "benchmark_test.c"]
 
 
-def compile_flags(tmp, args, cache, device):
+def cached_flags(cache, action):
     # Read the existing GKI action as data. Only invoke the fixed local clang.
-    line = (cache / "init/.main.o.cmd").read_text().splitlines()[0]
+    line = (cache / action).read_text().splitlines()[0]
     command = shlex.split(line.split(" := ", 1)[1])
     require(command[0] == "clang" and "--target=aarch64-linux-gnu" in command,
             "expected cached arm64 GKI command")
-    flags = ["-DMODULE", "-DCONFIG_SCHED_WALT_MODULE=1", "-DCONFIG_SCHED_WALT_NR_CPUS=8",
-             "-I" + str(device / "pineapple_io_config/out_dir/include")]
+    flags = []
     for arg in command[1:]:
         if arg.startswith("-DKBUILD_"):
             break
@@ -111,6 +110,13 @@ def compile_flags(tmp, args, cache, device):
     else:
         raise ValueError("missing Kbuild defines")
     require("-fsanitize=kcfi" in flags and "-Werror" in flags, "unexpected GKI flags")
+    return flags
+
+
+def compile_flags(tmp, args, cache, device):
+    flags = ["-DMODULE", "-DCONFIG_SCHED_WALT_MODULE=1", "-DCONFIG_SCHED_WALT_NR_CPUS=8",
+             "-I" + str(device / "pineapple_io_config/out_dir/include")]
+    flags.extend(cached_flags(cache, "init/.main.o.cmd"))
     config = (args.msm61 / "arch/arm64/configs/vendor/pineapple_GKI.config").read_text()
     for name, value in re.findall(r"^(CONFIG_OPLUS_\w+)=([ym])$", config, re.M):
         flags.append("-D" + name + ("_MODULE" if value == "m" else "") + "=1")
@@ -142,8 +148,8 @@ def probe(args, tmp):
                        "oplus_bsp_frame_boost", sources)
 
 
-def inspect_module(tmp, args, cpu, device, cache, tools, flags, module, srcs):
-    defined, undefined = set(), set()
+def compile_module(tmp, cache, tools, flags, module, srcs):
+    defined, undefined, exports = set(), set(), set()
     probes = [tmp / WALT / "layout.c"] if module == "sched_walt" else []
     for src in probes + srcs:
         macros = [f'-DKBUILD_MODFILE="{module}"', f'-DKBUILD_MODNAME="{module}"',
@@ -160,13 +166,20 @@ def inspect_module(tmp, args, cpu, device, cache, tools, flags, module, srcs):
                     f"insufficient space: {sizes}")
             print(f"Layout in bytes: {sizes}", flush=True)
             continue
-        nm = run(tools / "llvm-nm", "--extern-only", "--format=posix", output)
+        nm = run(tools / "llvm-nm", "--format=posix", output)
         for row in nm.splitlines():
             symbol, kind, *_ = row.split()
             if kind in ("U", "w", "v"):
                 undefined.add(symbol)
-            else:
+            elif symbol.startswith("__export_symbol_"):
+                exports.add(symbol.removeprefix("__export_symbol_"))
+            elif kind.isupper():
                 defined.add(symbol)
+    return defined, undefined - defined - {"__this_module"}, exports
+
+
+def inspect_module(tmp, args, cpu, device, cache, tools, flags, module, srcs):
+    defined, imports, _ = compile_module(tmp, cache, tools, flags, module, srcs)
 
     # Count only already verified imports from this build, never stale bitcode.
     providers = {}
@@ -175,7 +188,6 @@ def inspect_module(tmp, args, cpu, device, cache, tools, flags, module, srcs):
         for row in path.read_text().splitlines():
             _, symbol, owner, *_ = row.split()
             providers[symbol] = owner
-    imports = undefined - defined - {"__this_module"}
     print(f"{module}: {len(srcs)} files, {len(imports)} external bitcode references, "
           f"{len(imports & providers.keys())} in symvers", flush=True)
     pending = imports - providers.keys()
