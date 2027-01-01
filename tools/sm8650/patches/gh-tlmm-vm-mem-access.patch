@@ -1,0 +1,129 @@
+diff --git a/drivers/soc/qcom/gh_tlmm_vm_mem_access.c b/drivers/soc/qcom/gh_tlmm_vm_mem_access.c
+--- a/drivers/soc/qcom/gh_tlmm_vm_mem_access.c
++++ b/drivers/soc/qcom/gh_tlmm_vm_mem_access.c
+@@ -8,0 +9 @@
++#include <linux/mutex.h>
+@@ -23,0 +25,3 @@
++/* OnePlus Pineapple puts the list on the owner and shares on VM READY. */
++#define PINEAPPLE_TLMM_MEM_LABEL 0x8
++
+@@ -43,0 +48,2 @@
++	struct gh_tlmm_vm_info *pineapple;
++	struct mutex share_lock;
+@@ -59,2 +65,8 @@
+-	ghd_rm_get_vmid(vm_name, &vmid);
+-	ghd_rm_get_vmid(GH_PRIMARY_VM, &primary_vmid);
++	int ret;
++
++	ret = ghd_rm_get_vmid(vm_name, &vmid);
++	if (ret)
++		return ERR_PTR(ret);
++	ret = ghd_rm_get_vmid(GH_PRIMARY_VM, &primary_vmid);
++	if (ret)
++		return ERR_PTR(ret);
+@@ -66 +78 @@
+-		return ERR_PTR(ENOMEM);
++		return ERR_PTR(-ENOMEM);
+@@ -86 +98 @@
+-		return ERR_PTR(ENOMEM);
++		return ERR_PTR(-ENOMEM);
+@@ -152,0 +165,3 @@
++
++	if (tlmm_data->pineapple)
++		return NOTIFY_DONE;
+@@ -199 +214 @@
+-	if (cmd != GH_RM_NOTIF_VM_STATUS)
++	if (cmd != GH_RM_NOTIF_VM_STATUS || !data)
+@@ -200,0 +216,18 @@
++
++	if (tlmm_data->pineapple) {
++		gh_vmid_t peer;
++
++		vm_info = tlmm_data->pineapple;
++		if (vm_status_payload->vm_status != GH_RM_VM_STATUS_READY ||
++		    ghd_rm_get_vmid(GH_TRUSTED_VM, &peer) ||
++		    peer != vm_status_payload->vmid)
++			return NOTIFY_DONE;
++
++		mutex_lock(&tlmm_data->share_lock);
++		if (!vm_info->vm_mem_handle) {
++			vm_info->vmid = peer;
++			gh_tlmm_vm_mem_share(vm_info);
++		}
++		mutex_unlock(&tlmm_data->share_lock);
++		return NOTIFY_DONE;
++	}
+@@ -279,2 +312,2 @@
+-
+-	vm_info->vm_mem_handle = 0;
++	else
++		vm_info->vm_mem_handle = 0;
+@@ -295 +328 @@
+-	if (num_regs < 0) {
++	if (num_regs <= 0) {
+@@ -317,2 +350,2 @@
+-	vm_info->iomem_bases = kcalloc(num_regs, sizeof(*vm_info->iomem_bases),
+-								GFP_KERNEL);
++	vm_info->iomem_bases = devm_kcalloc(&dev->dev, num_regs,
++					    sizeof(*vm_info->iomem_bases), GFP_KERNEL);
+@@ -324,2 +357,2 @@
+-	vm_info->iomem_sizes = kzalloc(
+-			sizeof(*vm_info->iomem_sizes) * num_regs, GFP_KERNEL);
++	vm_info->iomem_sizes = devm_kcalloc(&dev->dev, num_regs,
++					    sizeof(*vm_info->iomem_sizes), GFP_KERNEL);
+@@ -328 +361 @@
+-		goto io_bases_error;
++		goto gpios_error;
+@@ -334 +367 @@
+-		goto io_sizes_error;
++		goto gpios_error;
+@@ -353,4 +385,0 @@
+-io_sizes_error:
+-	kfree(vm_info->iomem_sizes);
+-io_bases_error:
+-	kfree(vm_info->iomem_bases);
+@@ -391,0 +421,17 @@
++	if (of_property_present(np, "tlmm-vm-gpio-list")) {
++		if (of_get_available_child_count(np))
++			return -EINVAL;
++		vm_info = devm_kzalloc(&dev->dev, sizeof(*vm_info), GFP_KERNEL);
++		if (!vm_info)
++			return -ENOMEM;
++		vm_info->tlmm_data = tlmm_data;
++		vm_info->vm_name = GH_TRUSTED_VM;
++		vm_info->label = PINEAPPLE_TLMM_MEM_LABEL;
++		rc = gh_tlmm_vm_parse_gpio_list(dev, vm_info, np);
++		if (rc)
++			return rc;
++		tlmm_data->pineapple = vm_info;
++		list_add(&vm_info->list, &tlmm_data->vm_info);
++		return 0;
++	}
++
+@@ -420,0 +467,3 @@
++	if (list_empty(&tlmm_data->vm_info))
++		return -EINVAL;
++
+@@ -456,0 +506,10 @@
++	if (tlmm_data->pineapple) {
++		vm_info = tlmm_data->pineapple;
++		mutex_lock(&tlmm_data->share_lock);
++		if (vm_info->vm_mem_handle &&
++		    release_payload->participant_vmid == vm_info->vmid &&
++		    release_payload->mem_handle == vm_info->vm_mem_handle)
++			gh_tlmm_vm_mem_reclaim(vm_info);
++		mutex_unlock(&tlmm_data->share_lock);
++		return;
++	}
+@@ -522,0 +582 @@
++	mutex_init(&tlmm_data->share_lock);
+@@ -539,0 +600 @@
++	of_node_put(node);
+@@ -558 +619,2 @@
+-		if (ret)
++		if (ret) {
++			gh_mem_notifier_unregister(tlmm_data->mem_cookie);
+@@ -559,0 +622 @@
++		}
+@@ -566,0 +630 @@
++			gh_mem_notifier_unregister(tlmm_data->mem_cookie);

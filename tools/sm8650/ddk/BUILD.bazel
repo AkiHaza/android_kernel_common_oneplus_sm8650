@@ -342,10 +342,59 @@ ddk_module(
     out = "qcom-ipcc.ko",
 )
 
+ddk_headers(
+    name = "tlmm_headers",
+    hdrs = [
+        "ack/drivers/pinctrl/core.h",
+        "ack/drivers/pinctrl/pinconf.h",
+        "ack/drivers/pinctrl/pinctrl-utils.h",
+        "adapt/pin/pinctrl-msm.h",
+        "include/linux/pinctrl/qcom-pinctrl.h",
+    ],
+    includes = ["ack", "include"],
+)
+
+ddk_module(
+    name = "pinctrl-msm",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = ["adapt/pin/pinctrl-msm.c"],
+    deps = [":tlmm_headers", ":firmware_headers", ":qcom-scm"],
+    out = "pinctrl-msm.ko",
+)
+
+ddk_module(
+    name = "pinctrl-pineapple",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = ["adapt/pin/pinctrl-pineapple.c"],
+    deps = [":tlmm_headers", ":pinctrl-msm"],
+    out = "pinctrl-pineapple.ko",
+)
+
+ddk_module(
+    name = "gh_tlmm_vm_mem_access",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = ["adapt/soc/gh_tlmm_vm_mem_access.c"],
+    deps = [
+        ":gunyah_headers",
+        ":tlmm_headers",
+        ":gh_mem_notifier",
+        ":gh_rm_drv",
+        ":gunyah_loader",
+        ":pinctrl-msm",
+    ],
+    out = "gh_tlmm_vm_mem_access.ko",
+)
+
 filegroup(
     name = "pineapple_platform",
     srcs = [
         ":pineapple_gunyah",
+        ":pinctrl-msm",
+        ":pinctrl-pineapple",
+        ":gh_tlmm_vm_mem_access",
         ":qcom_hwspinlock",
         ":smem",
         ":socinfo",

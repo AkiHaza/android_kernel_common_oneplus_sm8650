@@ -1,0 +1,37 @@
+diff --git a/drivers/pinctrl/qcom/pinctrl-msm.c b/drivers/pinctrl/qcom/pinctrl-msm.c
+--- a/drivers/pinctrl/qcom/pinctrl-msm.c
++++ b/drivers/pinctrl/qcom/pinctrl-msm.c
+@@ -332 +332,3 @@
+-		if (egpio_func && val & BIT(g->egpio_present))
++		if (egpio_func && egpio_func < g->nfuncs &&
++		    g->funcs[egpio_func] != pctrl->soc->nfunctions &&
++		    (val & BIT(g->egpio_present)))
+@@ -404 +406 @@
+-	case PIN_CONFIG_OUTPUT:
++	case PIN_CONFIG_LEVEL:
+@@ -503 +505 @@
+-	case PIN_CONFIG_OUTPUT:
++	case PIN_CONFIG_LEVEL:
+@@ -600 +602 @@
+-		case PIN_CONFIG_OUTPUT:
++		case PIN_CONFIG_LEVEL:
+@@ -777 +779 @@
+-static void msm_gpio_set(struct gpio_chip *chip, unsigned offset, int value)
++static int msm_gpio_set(struct gpio_chip *chip, unsigned offset, int value)
+@@ -795,0 +798,2 @@
++
++	return 0;
+@@ -1924 +1928 @@
+-		if (!test_bit(i, chip->valid_mask))
++		if (!gpiochip_line_is_valid(chip, i))
+@@ -1942,3 +1945,0 @@
+-		if (!test_bit(i, chip->valid_mask))
+-			continue;
+-
+@@ -1983 +1984 @@
+-		if (!test_bit(i, chip->valid_mask))
++		if (!gpiochip_line_is_valid(chip, i))
+@@ -1998,3 +1998,0 @@
+-		if (!test_bit(i, chip->valid_mask))
+-			continue;
+-

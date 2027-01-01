@@ -13,6 +13,10 @@ PACKAGE = "device/oneplus/sm8650"
 
 
 PATCHED = {
+    "adapt/pin/pinctrl-msm.c": "drivers/pinctrl/qcom/pinctrl-msm.c",
+    "adapt/pin/pinctrl-msm.h": "drivers/pinctrl/qcom/pinctrl-msm.h",
+    "adapt/pin/pinctrl-pineapple.c": "drivers/pinctrl/qcom/pinctrl-pineapple.c",
+    "adapt/soc/gh_tlmm_vm_mem_access.c": "drivers/soc/qcom/gh_tlmm_vm_mem_access.c",
     "adapt/soc/smem.c": "drivers/soc/qcom/smem.c",
     "adapt/soc/socinfo.c": "drivers/soc/qcom/socinfo.c",
     "adapt/mailbox/qcom-ipcc.c": "drivers/mailbox/qcom-ipcc.c",
@@ -97,6 +101,10 @@ def install(root):
     link(dst / "hwspinlock/qcom_hwspinlock.c", soc / hwlock, True)
     private = "drivers/hwspinlock/hwspinlock_internal.h"
     link(dst / "ack" / private, root / "common" / private, True)
+
+    for header in ("core.h", "pinconf.h", "pinctrl-utils.h"):
+        relative = "drivers/pinctrl/" + header
+        link(dst / "ack" / relative, root / "common" / relative, True)
 
     # Include the private declarations from the exact kernel providing RM.
     rm_header = "drivers/virt/gunyah/rsc_mgr.h"

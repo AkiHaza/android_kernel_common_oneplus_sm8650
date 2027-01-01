@@ -1,0 +1,5 @@
+diff --git a/drivers/pinctrl/qcom/pinctrl-pineapple.c b/drivers/pinctrl/qcom/pinctrl-pineapple.c
+--- a/drivers/pinctrl/qcom/pinctrl-pineapple.c
++++ b/drivers/pinctrl/qcom/pinctrl-pineapple.c
+@@ -2493,0 +2494 @@
++	.egpio_func = 10,

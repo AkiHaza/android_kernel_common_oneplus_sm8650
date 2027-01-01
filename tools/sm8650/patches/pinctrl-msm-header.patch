@@ -1,0 +1,7 @@
+diff --git a/drivers/pinctrl/qcom/pinctrl-msm.h b/drivers/pinctrl/qcom/pinctrl-msm.h
+--- a/drivers/pinctrl/qcom/pinctrl-msm.h
++++ b/drivers/pinctrl/qcom/pinctrl-msm.h
+@@ -231,0 +232,3 @@
++void debug_pintctrl_msm_enable(void);
++void debug_pintctrl_msm_disable(void);
++
