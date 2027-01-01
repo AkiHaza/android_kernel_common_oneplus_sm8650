@@ -92,3 +92,13 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 | [0afb98248](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/0afb9824891d79d0ba2b0df48681f59437f53d9d) | 从补丁后源码提取函数，用主机 UBSan 验证边界和记账路径 |
 
 [联合结果和复现步骤](sm8650/sched-probe.md)覆盖 49 个厂商源文件和 3 个 ACK 临时编译单元。23 条跨候选引用找到位码导出，严格检查仍有 5 条引用缺少 4 个 GKI 符号。21 个单元测试和主机用例通过。既有 24 个模块的 995 条导入 CRC、11 处选定的 kCFI 调用及归档哈希复核通过。未重编内核，未放宽 KMI，未使用子代理，未操作设备。下一步核查 UFS 主机及一加存储扩展并汇总 KMI 缺口。
+
+## 2027-01-01 · 一加 12 存储扩展候选
+
+| 提交 | 改动和审阅重点 |
+|---|---|
+| [994f3b9a2](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/994f3b9a232b117cab63b6987b973878729daf9f) | 保留原厂 selector 1、1500 毫秒超时和三次尝试，复用 ACK 管理命令和恢复逻辑 |
+| [64ba8767c](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/64ba8767cfe08de4ac2426f1bcbdd7556924bada) | 核对四个 UFS 扩展及 Write Booster 回退、自动休眠、运行时电源和两处 kCFI 调用 |
+| [fb13f109c](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/fb13f109cadbb6cb21a9b725b18576b97373a756) | 主机模拟覆盖查询、超时、嵌套禁用和触发失败回滚 |
+
+[存储扩展记录](sm8650/ufs-probe.md)含复现命令和待审阅路径。97 个外部引用中 96 个能在当前 symvers 中找到，严格检查拒绝缺失的 ufshcd_query_flag_ext。27 个单元测试和主机 UBSan 用例通过。没有改变 GKI、KMI 清单或已有的 24 个模块。未使用子代理，未操作设备。下一步处理主机回调、MSI 生命周期和 ICE。

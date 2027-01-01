@@ -33,3 +33,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [WALT 与一加 Frame Boost 预检](../../docs/sm8650/walt-probe.md)使用已有的 4 KiB 构建缓存和固定的本地参考源码。脚本只生成临时位码，检查布局和静态依赖。两个 probe 补丁不参与 DDK 构建。
 
 [四组调度联合预检](../../docs/sm8650/sched-probe.md)用 `sched_probe.py` 交叉检查实际位码导出和现有 symvers。加 `--require-kmi` 时，缺少内核导出会以非零状态结束。另用 `check_sched_cases.py` 运行主机边界测试。
+
+[一加 UFS 扩展预检](../../docs/sm8650/ufs-probe.md)使用 `ufs_probe.py` 在隔离副本编译四个扩展和临时 ACK 核心，用 `--require-kmi` 检查真实符号缺口。运行 `check_ufs_cases.py` 另行验证查询和休眠的主机模拟用例。
