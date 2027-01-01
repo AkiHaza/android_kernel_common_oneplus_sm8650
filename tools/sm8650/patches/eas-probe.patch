@@ -1,0 +1,502 @@
+diff --git a/eas_opt/eas_opt.c b/eas_opt/eas_opt.c
+--- a/eas_opt/eas_opt.c
++++ b/eas_opt/eas_opt.c
+@@ -32,2 +31,0 @@
+-	register_oplus_cap_vendor_hooks();
+-
+@@ -35,4 +33,2 @@
+-	if (ret != 0)
+-		return ret;
+-
+-	pr_info("[eas_opt]: oplus_cap init success\n");
++	if (ret)
++		goto fail;
+@@ -43,4 +39,2 @@
+-	if (ret != 0)
+-		return ret;
+-
+-	pr_info("[eas_opt]: iowait_config init success\n");
++	if (ret)
++		goto fail;
+@@ -48,0 +43,9 @@
++#if IS_ENABLED(CONFIG_OPLUS_FEATURE_VT_CAP)
++	/* Restricted hooks have no unregister path. Register last. */
++	ret = register_oplus_cap_vendor_hooks();
++	if (ret)
++		goto fail;
++#endif
++	return 0;
++fail:
++	proc_remove(eas_opt_dir);
+diff --git a/eas_opt/oplus_cap.c b/eas_opt/oplus_cap.c
+--- a/eas_opt/oplus_cap.c
++++ b/eas_opt/oplus_cap.c
+@@ -103 +103 @@
+-		util = max(util, READ_ONCE(cfs_rq->avg.util_est.enqueued));
++		util = max(util, READ_ONCE(cfs_rq->avg.util_est));
+@@ -115,3 +115 @@
+-	struct util_est ue = READ_ONCE(p->se.avg.util_est);
+-
+-	return max(ue.ewma, (ue.enqueued & ~UTIL_AVG_UNCHANGED));
++	return READ_ONCE(p->se.avg.util_est) & ~UTIL_AVG_UNCHANGED;
+@@ -125 +123 @@
+-unsigned long cpu_util_without(int cpu, struct task_struct *p)
++static unsigned long cpu_util_without(int cpu, struct task_struct *p)
+@@ -168 +166 @@
+-			READ_ONCE(cfs_rq->avg.util_est.enqueued);
++			READ_ONCE(cfs_rq->avg.util_est);
+@@ -211,3 +209,4 @@
+-	unsigned long util_p;
+-
+-	if (!eas_opt_enable || !sa_adjust_group_enable || !should_eas_task_skip_cpu(cpu))
++	unsigned long util_p, raw;
++
++	if ((unsigned int)cpu >= OPLUS_CPUS || cpu >= nr_cpu_ids ||
++	    !eas_opt_enable || !sa_adjust_group_enable || !should_eas_task_skip_cpu(cpu))
+@@ -215,0 +215 @@
++	raw = READ_ONCE(real_cpu_cap[cpu]);
+@@ -236 +236 @@
+-	if ((group_adjust.task_compensate + util_p > real_cpu_cap[cpu]) || (margin + (int)util_p + (int)cpu_util_no_p > (int)real_cpu_cap[cpu])) {
++	if ((group_adjust.task_compensate + util_p > raw) || (margin + (int)util_p + (int)cpu_util_no_p > (int)raw)) {
+@@ -239 +239 @@
+-					id, p->comm, util_p, margin, cpu_util_no_p, cpu, real_cpu_cap[cpu]);
++					id, p->comm, util_p, margin, cpu_util_no_p, cpu, raw);
+@@ -255,2 +255,2 @@
+-	if (count > sizeof(buffer) - 1)
+-		count = sizeof(buffer) - 1;
++	if (count >= sizeof(buffer))
++		return -E2BIG;
+@@ -305 +305 @@
+-	len = snprintf(buffer, sizeof(buffer), "eas_enable=%d eas_debug_enable=%d force_apply=%d\n",
++	len = scnprintf(buffer, sizeof(buffer), "eas_enable=%d eas_debug_enable=%d force_apply=%d\n",
+@@ -324,2 +324,2 @@
+-	if (count > sizeof(buffer) - 1)
+-		count = sizeof(buffer) - 1;
++	if (count >= sizeof(buffer))
++		return -E2BIG;
+@@ -346 +346 @@
+-	len = snprintf(buffer, sizeof(buffer), "sa_adjust_group_enable=%d\n", sa_adjust_group_enable);
++	len = scnprintf(buffer, sizeof(buffer), "sa_adjust_group_enable=%d\n", sa_adjust_group_enable);
+@@ -371,2 +371,2 @@
+-	if (count > sizeof(buffer) - 1)
+-		count = sizeof(buffer) - 1;
++	if (count >= sizeof(buffer))
++		return -E2BIG;
+@@ -380 +380,2 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		if (strscpy(opt_str[cnt], token, sizeof(opt_str[cnt])) < 0)
++			return -E2BIG;
+@@ -393,0 +395,2 @@
++		if (tmp > INT_MAX / 10 || tmp < INT_MIN / 10)
++			return -ERANGE;
+@@ -418,2 +421,2 @@
+-		len = snprintf(buffer, sizeof(buffer), "%s%d:util_thresh_percent=%d\n",
+-					buffer, i, util_thresh_percent[i]);
++		len += scnprintf(buffer + len, sizeof(buffer) - len, "%d:util_thresh_percent=%d\n",
++					i, util_thresh_percent[i]);
+@@ -435,71 +438,3 @@
+-#ifdef CONFIG_HAVE_SCHED_AVG_IRQ
+-static inline unsigned long walt_cpu_util_irq(struct rq *rq)
+-{
+-	return rq->avg_irq.util_avg;
+-}
+-
+-static inline
+-unsigned long walt_scale_irq_capacity(unsigned long util, unsigned long irq, unsigned long max)
+-{
+-	util *= (max - irq);
+-	util /= max;
+-
+-	return util;
+-}
+-#else
+-static inline unsigned long walt_cpu_util_irq(struct rq *rq)
+-{
+-	return 0;
+-}
+-static inline
+-unsigned long walt_scale_irq_capacity(unsigned long util, unsigned long irq, unsigned long max)
+-{
+-	return util;
+-}
+-#endif
+-
+-#ifdef CONFIG_SCHED_THERMAL_PRESSURE
+-static inline u64 walt_thermal_load_avg(struct rq *rq)
+-{
+-		return READ_ONCE(rq->avg_thermal.load_avg);
+-}
+-#else
+-static inline u64 walt_thermal_load_avg(struct rq *rq)
+-{
+-		return 0;
+-}
+-#endif
+-
+-static unsigned long walt_scale_rt_capacity(int cpu)
+-{
+-	struct rq *rq = cpu_rq(cpu);
+-	unsigned long max = arch_scale_cpu_capacity(cpu);
+-	unsigned long used, free;
+-	unsigned long irq;
+-
+-	irq = walt_cpu_util_irq(rq);
+-
+-	if (unlikely(irq >= max))
+-		return 1;
+-
+-	/*
+-	 * avg_rt.util_avg and avg_dl.util_avg track binary signals
+-	 * (running and not running) with weights 0 and 1024 respectively.
+-	 * avg_thermal.load_avg tracks thermal pressure and the weighted
+-	 * average uses the actual delta max capacity(load).
+-	 */
+-	used = READ_ONCE(rq->avg_rt.util_avg);
+-	used += READ_ONCE(rq->avg_dl.util_avg);
+-	used += walt_thermal_load_avg(rq);
+-
+-	if (unlikely(used >= max))
+-		return 1;
+-
+-	free = max - used;
+-
+-	return walt_scale_irq_capacity(free, irq, max);
+-}
+-
+-noinline int fake_tracing_mark_write(const char *buf)
+-{
+-	trace_printk(buf);
++static noinline int fake_tracing_mark_write(const char *buf)
++{
++	trace_printk("%s", buf);
+@@ -523,34 +458,20 @@
+-static int set_cluster_oplus_cap(int cluster_idx, int oplus_cap_multiple)
+-{
+-	unsigned long thermal_pressure;
+-	unsigned long fmax_capacity;
+-	unsigned long thermal_cap;
+-	struct rq *rq = NULL;
+-	unsigned long diff_capacity;
+-	unsigned int cpu;
+-	struct cpu_topology *cpu_topo;
+-	struct cpumask cpus;
+-
+-	for_each_possible_cpu(cpu) {
+-		cpu_topo = &cpu_topology[cpu];
+-		if (cpu_topo->cluster_id == cluster_idx)
+-			cpumask_set_cpu(cpu, &cpus);
+-	}
+-
+-	if (cpumask_weight(&cpus) < 1)
+-		return 1;
+-
+-	thermal_pressure = arch_scale_thermal_pressure(cpumask_first(&cpus));
+-	fmax_capacity = arch_scale_cpu_capacity(cpumask_first(&cpus));
+-	thermal_cap = fmax_capacity - thermal_pressure;
+-
+-	for_each_cpu(cpu, &cpus) {
+-		diff_capacity = fmax_capacity-walt_scale_rt_capacity(cpu);
+-		rq = cpu_rq(cpu);
+-		rq->cpu_capacity_orig = mult_frac(thermal_cap, oplus_cap_multiple, 100);
+-		rq->cpu_capacity = max(rq->cpu_capacity_orig-diff_capacity, 1UL);
+-		if (unlikely(eas_opt_debug_enable))
+-			oplus_cap_systrace_c(cpu, rq->cpu_capacity_orig, real_cpu_cap[cpu]);
+-	}
+-	return 0;
+-}
++/* WALT owns capacity updates. Proc writes are consumed on its next refresh. */
++unsigned long oplus_scale_capacity(unsigned int cpu, unsigned long raw)
++{
++	int cluster;
++	int percent;
++
++	if (cpu >= OPLUS_CPUS || cpu >= nr_cpu_ids)
++		return raw;
++
++	WRITE_ONCE(real_cpu_cap[cpu], raw);
++	cluster = topology_cluster_id(cpu);
++	if (!READ_ONCE(eas_opt_enable) || (unsigned int)cluster >= OPLUS_CLUSTERS)
++		return raw;
++
++	percent = READ_ONCE(oplus_cap_multiple[cluster]);
++	return percent > 0 ? mult_frac(raw, percent, 100) : raw;
++}
++EXPORT_SYMBOL_GPL(oplus_scale_capacity);
++
++static DEFINE_MUTEX(oplus_cap_lock);
+@@ -561,13 +482,7 @@
+-	char buffer[MIDDLE_BUFFER_SIZE];
+-	char *str, *token;
+-	char opt_str[OPLUS_CLUSTERS][L_BUFFER_SIZE] = {"100", "100", "100", "100", "100"};
+-	int cnt = 0;
+-	int i = 0, j = 0;
+-	int tmp = 100;
+-	int err = 0;
+-
+-	memset(buffer, 0, sizeof(buffer));
+-
+-	if (count > sizeof(buffer) - 1)
+-		count = sizeof(buffer) - 1;
+-
++	char buffer[MIDDLE_BUFFER_SIZE], *str, *token;
++	int values[OPLUS_CLUSTERS];
++	unsigned int i, nr = 0;
++	int err;
++
++	if (!count || count >= sizeof(buffer))
++		return -EINVAL;
+@@ -576 +490,0 @@
+-
+@@ -579,7 +493,8 @@
+-	while ((token = strsep(&str, " ")) && *token && (cnt < OPLUS_CLUSTERS)) {
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
+-		cnt += 1;
+-	}
+-
+-	for (i = 0; i < OPLUS_CLUSTERS && i < cnt; i++) {
+-		err = kstrtoint(strstrip(opt_str[i]), 10, &tmp);
++	while ((token = strsep(&str, " \t"))) {
++		int value;
++
++		if (!*token)
++			continue;
++		if (nr == OPLUS_CLUSTERS)
++			return -E2BIG;
++		err = kstrtoint(token, 10, &value);
+@@ -588,20 +503,4 @@
+-
+-		if (tmp == -1) {
+-			for (j = 0; j < OPLUS_CLUSTERS; j++) {
+-				if (oplus_cap_multiple[j] == 100)
+-					continue;
+-				if (j == OPLUS_CLUSTERS-1) {
+-					oplus_cap_multiple[j] = 100;
+-					continue;
+-				}
+-				if (!set_cluster_oplus_cap(j, 100)) {
+-					oplus_cap_multiple[j] = 100;
+-				} else {
+-					eas_opt_enable = 0;
+-					eas_opt_debug_enable = 0;
+-					sa_adjust_group_enable = 0;
+-					pr_err("[eas_opt]: reset cpu_%d failed, close eas_opt feature\n", j);
+-				}
+-			}
+-			i = i + 1;
+-			goto oplus_cap_multiple_finished;
++		if (value == -1) {
++			for (nr = 0; nr < OPLUS_CLUSTERS; nr++)
++				values[nr] = 100;
++			break;
+@@ -609,23 +508,19 @@
+-
+-		if (!set_cluster_oplus_cap(i, tmp))
+-			oplus_cap_multiple[i] = tmp;
+-
+-		if (i == OPLUS_CLUSTERS-1)
+-			oplus_cap_multiple[i] = tmp;
+-	}
+-
+-oplus_cap_multiple_finished:
+-	for (j = 0; j < OPLUS_CLUSTERS; j++) {
+-		nr_oplus_cap_multiple[j] = mult_frac(oplus_cap_multiple[OPLUS_CLUSTERS-1], 1024, oplus_cap_multiple[j]);
+-		back_cap[j] = mult_frac(1024, 100, oplus_cap_multiple[j]);
+-	}
+-
+-	if ((i == 5) || (i == cnt))
+-		return count;
+-
+-	eas_opt_enable = 0;
+-	eas_opt_debug_enable = 0;
+-	sa_adjust_group_enable = 0;
+-	pr_err("[eas_opt]: set fake_cpu_mulitple failed, close eas_opt feature\n");
+-
+-	return -EFAULT;
++		/* Nonzero divisors and representable normalized ratios. */
++		if (value < 1 || value > INT_MAX / 1024)
++			return -ERANGE;
++		values[nr++] = value;
++	}
++	if (!nr)
++		return -EINVAL;
++
++	mutex_lock(&oplus_cap_lock);
++	for (i = 0; i < nr; i++)
++		WRITE_ONCE(oplus_cap_multiple[i], values[i]);
++	for (i = 0; i < OPLUS_CLUSTERS; i++) {
++		int ratio = oplus_cap_multiple[OPLUS_CLUSTERS - 1] * 1024;
++
++		WRITE_ONCE(nr_oplus_cap_multiple[i], ratio / oplus_cap_multiple[i]);
++		WRITE_ONCE(back_cap[i], 102400 / oplus_cap_multiple[i]);
++	}
++	mutex_unlock(&oplus_cap_lock);
++	return count;
+@@ -643,2 +538,2 @@
+-		len = snprintf(buffer, sizeof(buffer), "%scluster%d:%d\n",
+-					buffer, i, oplus_cap_multiple[i]);
++		len += scnprintf(buffer + len, sizeof(buffer) - len, "cluster%d:%d\n",
++					i, READ_ONCE(oplus_cap_multiple[i]));
+@@ -647,2 +542,2 @@
+-		len = snprintf(buffer, sizeof(buffer), "%scpu%d:%lu\n",
+-					buffer, i, real_cpu_cap[i]);
++		len += scnprintf(buffer + len, sizeof(buffer) - len, "cpu%d:%lu\n",
++					i, READ_ONCE(real_cpu_cap[i]));
+@@ -691 +586 @@
+-	unsigned int tmp = 100;
++	int tmp = 100;
+@@ -718,2 +613,2 @@
+-	if (count > sizeof(buffer) - 1)
+-		count = sizeof(buffer) - 1;
++	if (count >= sizeof(buffer))
++		return -E2BIG;
+@@ -727 +622,2 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		if (strscpy(opt_str[cnt], token, sizeof(opt_str[cnt])) < 0)
++			return -E2BIG;
+@@ -740,0 +637,3 @@
++		if (tmp < 0 && (i == AD_VTIME_SLICE_INDEX ||
++				(i < AD_TASK_UTIL_INDEX && !(i & 1))))
++			return -ERANGE;
+@@ -762,5 +661,5 @@
+-		len = snprintf(buffer, sizeof(buffer), "%sgroup_adjust_%s:%lu %d\n",
+-					buffer, groups[i], group_adjust.group_param[i].vtime_compensate, group_adjust.group_param[i].util_compensate);
+-	}
+-	len = snprintf(buffer, sizeof(buffer), "%stask_util_thresh:%d\n", buffer, group_adjust.task_compensate);
+-	len = snprintf(buffer, sizeof(buffer), "%sadjust_std_vtime_slice:%llu\n", buffer, group_adjust.adjust_std_vtime_slice);
++		len += scnprintf(buffer + len, sizeof(buffer) - len, "group_adjust_%s:%lu %d\n",
++					groups[i], group_adjust.group_param[i].vtime_compensate, group_adjust.group_param[i].util_compensate);
++	}
++	len += scnprintf(buffer + len, sizeof(buffer) - len, "task_util_thresh:%d\n", group_adjust.task_compensate);
++	len += scnprintf(buffer + len, sizeof(buffer) - len, "adjust_std_vtime_slice:%llu\n", group_adjust.adjust_std_vtime_slice);
+@@ -784 +682,0 @@
+-	struct proc_dir_entry *proc_node;
+@@ -786,0 +685,6 @@
++	for_each_possible_cpu(cpu) {
++		if (cpu >= OPLUS_CPUS)
++			return -E2BIG;
++		real_cpu_cap[cpu] = arch_scale_cpu_capacity(cpu);
++	}
++
+@@ -788,9 +692,6 @@
+-
+-	proc_node = proc_create("group_adjust_enable", 0666, oplus_cap_dir_parent, &proc_group_adjust_enabled_fops);
+-	proc_node = proc_create("eas_opt_enable", 0666, oplus_cap_dir_parent, &proc_eas_opt_enabled_fops);
+-	proc_node = proc_create("oplus_cap_multiple", 0666, oplus_cap_dir_parent, &proc_oplus_cap_fops);
+-	proc_node = proc_create("group_adjust", 0666, oplus_cap_dir_parent, &proc_group_adjust_fops);
+-	proc_node = proc_create("util_thresh_percent", 0666, oplus_cap_dir_parent, &proc_util_thresh_percent_fops);
+-
+-	for_each_possible_cpu(cpu)
+-		real_cpu_cap[cpu] = cpu_rq(cpu)->cpu_capacity_orig;
++	if (!proc_create("group_adjust_enable", 0666, dir, &proc_group_adjust_enabled_fops) ||
++	    !proc_create("eas_opt_enable", 0666, dir, &proc_eas_opt_enabled_fops) ||
++	    !proc_create("oplus_cap_multiple", 0666, dir, &proc_oplus_cap_fops) ||
++	    !proc_create("group_adjust", 0666, dir, &proc_group_adjust_fops) ||
++	    !proc_create("util_thresh_percent", 0666, dir, &proc_util_thresh_percent_fops))
++		return -ENOMEM;
+@@ -811 +712 @@
+-void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int initial, u64 *vruntime)
++static void android_rvh_place_entity_handler(void *unused, struct cfs_rq *cfs_rq, struct sched_entity *se, int flags, u64 *vruntime)
+@@ -816 +717 @@
+-	unsigned int cluster_id = topology_physical_package_id(cpu);
++	unsigned int cluster_id = topology_cluster_id(cpu);
+@@ -818,2 +719,5 @@
+-
+-	if (!sa_adjust_group_enable || oplus_cap_multiple[cluster_id] <= 100)
++	int percent, group;
++
++	if (!READ_ONCE(sa_adjust_group_enable) || cluster_id >= OPLUS_CLUSTERS ||
++	    !oplus_entity_is_task(se) || !(flags & ENQUEUE_WAKEUP) ||
++	    (flags & ENQUEUE_INITIAL) || se->sched_delayed || se->rel_deadline)
+@@ -821,2 +725,2 @@
+-
+-	if (!oplus_entity_is_task(se) || initial)
++	percent = READ_ONCE(oplus_cap_multiple[cluster_id]);
++	if (percent <= 100)
+@@ -824 +727,0 @@
+-
+@@ -829,17 +732,8 @@
+-	switch (get_grp_adinfo(se_task)) {
+-	case AD_TOP:
+-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_TOP].vtime_compensate * oplus_cap_multiple[cluster_id]);
+-		break;
+-	case AD_FG:
+-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_FG].vtime_compensate * oplus_cap_multiple[cluster_id]);
+-		break;
+-	case AD_BG:
+-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_BG].vtime_compensate * oplus_cap_multiple[cluster_id]);
+-		break;
+-	case AD_DF:
+-		adjust_time = (group_adjust.adjust_std_vtime_slice * group_adjust.group_param[AD_DF].vtime_compensate * oplus_cap_multiple[cluster_id]);
+-		break;
+-	default:
+-		break;
+-	}
+-	adjust_time = clamp_val(adjust_time, 0, se->vruntime);
++	group = get_grp_adinfo(se_task);
++	if (check_mul_overflow(READ_ONCE(group_adjust.adjust_std_vtime_slice),
++			       READ_ONCE(group_adjust.group_param[group].vtime_compensate),
++			       &adjust_time) ||
++	    check_mul_overflow(adjust_time, (u64)percent, &adjust_time) ||
++	    adjust_time > S64_MAX)
++		return;
++	/* Hook runs after placement. Keep the EEVDF request length unchanged. */
+@@ -846,0 +741 @@
++	se->deadline -= adjust_time;
+@@ -853,4 +748,4 @@
+-void register_oplus_cap_vendor_hooks(void)
+-{
+-	register_trace_android_rvh_place_entity(android_rvh_place_entity_handler, NULL);
+-}
++int register_oplus_cap_vendor_hooks(void)
++{
++	return register_trace_android_rvh_place_entity(android_rvh_place_entity_handler, NULL);
++}
+diff --git a/eas_opt/oplus_cap.h b/eas_opt/oplus_cap.h
+--- a/eas_opt/oplus_cap.h
++++ b/eas_opt/oplus_cap.h
+@@ -58 +58,2 @@
+-void register_oplus_cap_vendor_hooks(void);
++int register_oplus_cap_vendor_hooks(void);
++unsigned long oplus_scale_capacity(unsigned int cpu, unsigned long raw);
+diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
+--- a/kernel/sched/walt/walt.c
++++ b/kernel/sched/walt/walt.c
+@@ -28,0 +29,3 @@
++#include <kernel/sched/pelt.h>
++#include <kernel/oplus_cpu/sched/eas_opt/oplus_cap.h>
++#include <kernel/oplus_cpu/sched/sched_assist/sa_capacity.h>
+@@ -4556 +4559 @@
+-	unsigned long thermal_pressure = arch_scale_hw_pressure(cpu);
++	unsigned long thermal_pressure = max(arch_scale_hw_pressure(cpu), cpufreq_get_pressure(cpu));
+@@ -4570 +4573,2 @@
+-	thermal_cap = fmax_capacity - thermal_pressure;
++	thermal_pressure = max_t(unsigned long, thermal_pressure, hw_load_avg(cpu_rq(cpu)));
++	thermal_cap = fmax_capacity - min(fmax_capacity, thermal_pressure);
+@@ -4574 +4578 @@
+-	if (cluster->walt_internal_freq_limit != cluster->max_possible_freq)
++	if (cluster->max_possible_freq && cluster->walt_internal_freq_limit != cluster->max_possible_freq)
+@@ -4580 +4584,2 @@
+-	wrq->cpu_capacity_orig = min(fmax_capacity, thermal_cap);
++	WRITE_ONCE(wrq->cpu_capacity_orig, oplus_scale_capacity(cpu, min(fmax_capacity, thermal_cap)));
++	sa_set_cpu_capacity(cpu, wrq->cpu_capacity_orig);
+@@ -4583 +4588,2 @@
+-	if (old != wrq->cpu_capacity_orig)
++	if (old != wrq->cpu_capacity_orig) {
++		oplus_cap_systrace_c(cpu, wrq->cpu_capacity_orig, min(fmax_capacity, thermal_cap));
+@@ -4584,0 +4591 @@
++	}
+@@ -4594 +4601,9 @@
+-	unsigned long rt_pressure = arch_scale_cpu_capacity(cpu) - *capacity;
++	unsigned long base = arch_scale_cpu_capacity(cpu);
++	unsigned long pressure, rt_pressure, scaled;
++
++	if (unlikely(walt_disabled))
++		return;
++	/* Match ACK get_actual_cpu_capacity(), then subtract only RT/DL/IRQ loss. */
++	pressure = max_t(unsigned long, hw_load_avg(cpu_rq(cpu)), cpufreq_get_pressure(cpu));
++	base -= min(base, pressure);
++	rt_pressure = base - min(base, *capacity);
+@@ -4598 +4613,2 @@
+-	*capacity = max((int)(capacity_orig_of(cpu) - rt_pressure), 0);
++	scaled = capacity_orig_of(cpu);
++	*capacity = scaled > rt_pressure ? scaled - rt_pressure : 1;
