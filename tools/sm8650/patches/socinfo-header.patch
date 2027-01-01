@@ -1,0 +1,5 @@
+diff --git a/include/soc/qcom/socinfo.h b/include/soc/qcom/socinfo.h
+--- a/include/soc/qcom/socinfo.h
++++ b/include/soc/qcom/socinfo.h
+@@ -141,0 +142 @@
++uint32_t socinfo_get_package_type(void);

@@ -279,3 +279,77 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+# Extend the base configuration without reconfiguring the firmware modules.
+ddk_config(
+    name = "pineapple_io_config",
+    kernel_build = _GKI,
+    kconfigs = ["Kconfig.io"],
+    defconfig = "io_defconfig",
+    deps = [":pineapple_config"],
+)
+
+ddk_headers(
+    name = "smem_headers",
+    hdrs = [
+        "io_include/dt-bindings/arm/qcom,ids.h",
+        "io_include/linux/soc/qcom/smem.h",
+        "io_include/linux/soc/qcom/socinfo.h",
+        "io_include/soc/qcom/socinfo.h",
+    ],
+    linux_includes = ["io_include"],
+)
+
+ddk_module(
+    name = "qcom_hwspinlock",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = [
+        "ack/drivers/hwspinlock/hwspinlock_internal.h",
+        "hwspinlock/qcom_hwspinlock.c",
+    ],
+    includes = ["ack"],
+    out = "qcom_hwspinlock.ko",
+)
+
+ddk_module(
+    name = "smem",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = ["adapt/soc/smem.c"],
+    deps = [":smem_headers"],
+    out = "smem.ko",
+)
+
+ddk_module(
+    name = "socinfo",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = ["adapt/soc/socinfo.c"],
+    deps = [":smem_headers", ":smem"],
+    out = "socinfo.ko",
+)
+
+ddk_module(
+    name = "qcom-ipcc",
+    kernel_build = _GKI,
+    config = ":pineapple_io_config",
+    srcs = [
+        "adapt/mailbox/qcom-ipcc.c",
+        "io_include/dt-bindings/mailbox/qcom-ipcc.h",
+    ],
+    linux_includes = ["io_include"],
+    out = "qcom-ipcc.ko",
+)
+
+filegroup(
+    name = "pineapple_platform",
+    srcs = [
+        ":pineapple_gunyah",
+        ":qcom_hwspinlock",
+        ":smem",
+        ":socinfo",
+        ":qcom-ipcc",
+    ],
+    visibility = ["//visibility:public"],
+)

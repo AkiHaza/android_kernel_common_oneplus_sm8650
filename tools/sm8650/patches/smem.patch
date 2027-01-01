@@ -1,0 +1,6 @@
+diff --git a/drivers/soc/qcom/smem.c b/drivers/soc/qcom/smem.c
+--- a/drivers/soc/qcom/smem.c
++++ b/drivers/soc/qcom/smem.c
+@@ -1343 +1343 @@
+-	.remove_new = qcom_smem_remove,
++	.remove = qcom_smem_remove,

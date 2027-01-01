@@ -1,0 +1,6 @@
+diff --git a/drivers/mailbox/qcom-ipcc.c b/drivers/mailbox/qcom-ipcc.c
+--- a/drivers/mailbox/qcom-ipcc.c
++++ b/drivers/mailbox/qcom-ipcc.c
+@@ -435 +435 @@
+-	.remove_new = qcom_ipcc_remove,
++	.remove = qcom_ipcc_remove,

@@ -13,6 +13,10 @@ PACKAGE = "device/oneplus/sm8650"
 
 
 PATCHED = {
+    "adapt/soc/smem.c": "drivers/soc/qcom/smem.c",
+    "adapt/soc/socinfo.c": "drivers/soc/qcom/socinfo.c",
+    "adapt/mailbox/qcom-ipcc.c": "drivers/mailbox/qcom-ipcc.c",
+    "io_include/soc/qcom/socinfo.h": "include/soc/qcom/socinfo.h",
     "overlay/linux/gunyah/gh_rm_drv.h": "include/linux/gunyah/gh_rm_drv.h",
     "adapt/virt/gh_rm_core.c": "drivers/virt/gunyah/gh_rm_core.c",
     "adapt/virt/gh_main.c": "drivers/virt/gunyah/gh_main.c",
@@ -31,6 +35,8 @@ def materialize(dst, name, source):
         raise ValueError(f"Refusing symlinked patch destination {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     patch = source.stem.replace("_", "-")
+    if source.suffix == ".h" and patch in ("socinfo", "pinctrl-msm"):
+        patch += "-header"
     if patch == "gh-msgq":
         patch += "-local"
     data = subprocess.check_output([
@@ -53,6 +59,8 @@ def install(root):
     _, rev, url, sparse = next(row for row in projects() if row[0] == "soc-repo")
     prepare(soc, rev, url, sparse, False)
     for name in ("BUILD.bazel", "pineapple_defconfig", "Kconfig.pineapple"):
+        link(dst / name, HERE / "ddk" / name, True)
+    for name in ("Kconfig.io", "io_defconfig"):
         link(dst / name, HERE / "ddk" / name, True)
     link(dst / "cpusys", HERE / "ddk/cpusys", True)
     for name, path in {
@@ -77,6 +85,18 @@ def install(root):
         "linux/soc/qcom/mdt_loader.h",
     ):
         link(dst / "overlay" / header, soc / "include" / header, True)
+
+    for header in (
+        "dt-bindings/arm/qcom,ids.h",
+        "dt-bindings/mailbox/qcom-ipcc.h",
+        "linux/soc/qcom/smem.h",
+        "linux/soc/qcom/socinfo.h",
+    ):
+        link(dst / "io_include" / header, soc / "include" / header, True)
+    hwlock = "drivers/hwspinlock/qcom_hwspinlock.c"
+    link(dst / "hwspinlock/qcom_hwspinlock.c", soc / hwlock, True)
+    private = "drivers/hwspinlock/hwspinlock_internal.h"
+    link(dst / "ack" / private, root / "common" / private, True)
 
     # Include the private declarations from the exact kernel providing RM.
     rm_header = "drivers/virt/gunyah/rsc_mgr.h"

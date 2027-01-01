@@ -1,0 +1,11 @@
+diff --git a/drivers/soc/qcom/socinfo.c b/drivers/soc/qcom/socinfo.c
+--- a/drivers/soc/qcom/socinfo.c
++++ b/drivers/soc/qcom/socinfo.c
+@@ -680 +679,0 @@
+-	{ qcom_board_id(SM8650) },
+@@ -1469 +1468 @@
+-void socinfo_enumerate_partinfo_details(void)
++static void socinfo_enumerate_partinfo_details(void)
+@@ -1884 +1883 @@
+-	.remove_new = qcom_socinfo_remove,
++	.remove = qcom_socinfo_remove,
