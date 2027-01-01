@@ -254,6 +254,7 @@ def probe(args, tmp):
     if args.cases:
         from ufs_host_cases import check
         check(tmp)
+    print("sched_set_boost checked in boost.c only. Full WALT dependencies require sched_probe.py.")
     print("Unresolved including diagnostic dependencies:", ", ".join(sorted(gaps)) or "none")
     print("ARM64 LLVM IR only. No DDK, module CRC, live firmware, device I/O or keys.")
     if args.require_kmi:

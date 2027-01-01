@@ -9,41 +9,113 @@ diff --git a/drivers/soc/qcom/minidump_log.c b/drivers/soc/qcom/minidump_log.c
 +++ b/drivers/soc/qcom/minidump_log.c
 @@ -31,0 +32 @@
 +#include "minidump_private.h"
-@@ -390 +391 @@
+@@ -49,0 +51,2 @@
++#include <linux/stacktrace.h>
++#include <linux/walt-minidump.h>
+@@ -390 +393 @@
 -void md_current_stack_notifer(void *ignore, bool preempt,
 +static void md_current_stack_notifer(void *ignore, bool preempt,
-@@ -400 +401 @@
+@@ -400 +403 @@
 -void md_current_stack_ipi_handler(void *data)
 +static void md_current_stack_ipi_handler(void *data)
-@@ -725 +726 @@
+@@ -725 +728 @@
 -	unsigned int nr_running;
 +	unsigned int nr_queued;
-@@ -739 +740 @@
+@@ -739 +742 @@
 -	nr_running = my_q->nr_running;
 +	nr_queued = my_q->nr_queued;
-@@ -741,2 +742,2 @@
+@@ -741,2 +744,2 @@
 -	seq_buf_printf(md_runq_seq_buf, "%s: %d process is grouping\n",
 -				   status, nr_running);
 +	seq_buf_printf(md_runq_seq_buf, "%s: %u queued entities in group\n",
 +				   status, nr_queued);
-@@ -984,0 +986 @@
-+	bool have_walt_space = android_task_vendor_data_size() >= sizeof(*wts);
-@@ -998,2 +1000,2 @@
+@@ -975,0 +979,32 @@
++#if IS_ENABLED(CONFIG_SCHED_WALT)
++static bool md_walt_ready;
++
++int qcom_minidump_walt_ready(unsigned int bytes, unsigned int size,
++			     unsigned int queued, unsigned int sleep)
++{
++	if (bytes < sizeof(struct walt_task_struct) || bytes > sizeof(vendor_data_pad))
++		return -ENOSPC;
++	if (size != sizeof(struct walt_task_struct) ||
++	    queued != offsetof(struct walt_task_struct, last_enqueued_ts) ||
++	    sleep != offsetof(struct walt_task_struct, last_sleep_ts))
++		return -EINVAL;
++
++	/* WALT has no unload path after it owns the restricted scheduler hooks. */
++	smp_store_release(&md_walt_ready, true);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(qcom_minidump_walt_ready);
++
++static bool md_walt_times(struct task_struct *task, u64 *queued, u64 *sleep)
++{
++	struct walt_task_struct *wts;
++
++	if (!smp_load_acquire(&md_walt_ready))
++		return false;
++	wts = android_task_vendor_data(task);
++	*queued = READ_ONCE(wts->last_enqueued_ts);
++	*sleep = READ_ONCE(wts->last_sleep_ts);
++	return true;
++}
++#endif
++
+@@ -984 +1019 @@
+-	struct walt_task_struct *wts;
++	u64 queued, sleep;
+@@ -998,2 +1033,2 @@
 -			       "CFS has %d process\n",
 -			       cfs->nr_running);
 +			       "CFS has %u queued entities\n",
 +			       cfs->nr_queued);
-@@ -1036,3 +1038,7 @@
+@@ -1022,0 +1058 @@
++	rcu_read_lock();
+@@ -1036,3 +1072,6 @@
 -		wts = (struct walt_task_struct *)android_task_vendor_data(t);
 -		seq_buf_printf(md_runq_seq_buf, "%17llu", wts->last_enqueued_ts);
 -		seq_buf_printf(md_runq_seq_buf, "%16llu", wts->last_sleep_ts);
-+		if (have_walt_space) {
-+			wts = android_task_vendor_data(t);
-+			seq_buf_printf(md_runq_seq_buf, "%17llu", READ_ONCE(wts->last_enqueued_ts));
-+			seq_buf_printf(md_runq_seq_buf, "%16llu", READ_ONCE(wts->last_sleep_ts));
++		if (md_walt_times(t, &queued, &sleep)) {
++			seq_buf_printf(md_runq_seq_buf, "%17llu", queued);
++			seq_buf_printf(md_runq_seq_buf, "%16llu", sleep);
 +		} else {
 +			seq_buf_printf(md_runq_seq_buf, "%17s%16s", "unavailable", "unavailable");
 +		}
+@@ -1041,0 +1081 @@
++	rcu_read_unlock();
+@@ -1199,6 +1238,0 @@
+-static bool dump_trace(void *arg, unsigned long where)
+-{
+-	seq_buf_printf(md_ktask_stack_buf, "%pSb\n", (void *)where);
+-	return true;
+-}
+-
+@@ -1206,0 +1241,2 @@
++	/* md_handle_done admits a single writer. Avoid allocating on the panic stack. */
++	static unsigned long entries[THREAD_SIZE / 16];
+@@ -1208 +1244 @@
+-	unsigned int state;
++	unsigned int state, nr, i;
+@@ -1212,0 +1249 @@
++	rcu_read_lock();
+@@ -1213,0 +1251,2 @@
++		if (seq_buf_has_overflowed(md_ktask_stack_buf))
++			goto out;
+@@ -1218,2 +1257,2 @@
+-					"Task blocked for %ld seconds!",
+-					(jiffies - t->last_switch_time) / HZ);
++					"Task blocked for %lu seconds!",
++					(jiffies - READ_ONCE(t->last_switch_time)) / HZ);
+@@ -1222 +1261,4 @@
+-		arch_stack_walk(dump_trace, NULL, t, NULL);
++		/* The ACK helper pins the task stack while unwinding it. */
++		nr = stack_trace_save_tsk(t, entries, ARRAY_SIZE(entries), 0);
++		for (i = 0; i < nr; i++)
++			seq_buf_printf(md_ktask_stack_buf, "%pSb\n", (void *)entries[i]);
+@@ -1224,0 +1267,2 @@
++out:
++	rcu_read_unlock();
 diff --git a/drivers/soc/qcom/minidump_memory.c b/drivers/soc/qcom/minidump_memory.c
 --- a/drivers/soc/qcom/minidump_memory.c
 +++ b/drivers/soc/qcom/minidump_memory.c

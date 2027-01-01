@@ -1,0 +1,23 @@
+diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
+--- a/kernel/sched/walt/walt.c
++++ b/kernel/sched/walt/walt.c
+@@ -26,0 +27 @@
++#include <linux/walt-minidump.h>
+@@ -6171,0 +6173,14 @@
++static void walt_publish_timestamps(int status)
++{
++#if IS_REACHABLE(CONFIG_QCOM_MINIDUMP) && IS_ENABLED(CONFIG_QCOM_MINIDUMP_PANIC_DUMP)
++	if (status || READ_ONCE(walt_disabled))
++		return;
++
++	if (qcom_minidump_walt_ready(android_task_vendor_data_size(),
++				     sizeof(struct walt_task_struct),
++				     offsetof(struct walt_task_struct, last_enqueued_ts),
++				     offsetof(struct walt_task_struct, last_sleep_ts)))
++		pr_warn("WALT: minidump task timestamps unavailable\n");
++#endif
++}
++
+@@ -6217 +6232 @@
+-	stop_machine(walt_init_stop_handler, NULL, NULL);
++	walt_publish_timestamps(stop_machine(walt_init_stop_handler, NULL, NULL));

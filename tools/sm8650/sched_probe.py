@@ -23,6 +23,7 @@ FB = "oplus_bsp_frame_boost"
 WALT_MODULE = "sched_walt"
 TICK = "android_vh_account_process_tick_gran"
 STORAGE = "android_task_vendor_data_size"
+READY = "qcom_minidump_walt_ready"
 MISSING = {STORAGE, "__tracepoint_" + TICK, "__tracepoint_android_rvh_place_entity", "sysctl_sched_latency"}
 CORE = ("kernel/fork.c", "include/linux/sched/task.h",
         "kernel/sched/cputime.c", "kernel/sched/build_policy.c",
@@ -90,9 +91,12 @@ def prepare(tmp, args, cpu, enabled):
         dest = tmp / "ack" / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.root / "common" / name, dest)
+    shutil.copyfile(HERE / "walt-minidump.h", tmp / "include/linux/walt-minidump.h")
     for name in ("sched-tick", "sched-assist", "eas", "walt-storage"):
         subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
                         HERE / f"patches/{name}-probe.patch"], cwd=tmp, check=True)
+    subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
+                    HERE / "patches/walt-minidump.patch"], cwd=tmp, check=True)
     # WALT occupies the beginning of task_group vendor data. SA stores a
     # pointer at OPLUS_SG_IDX. Verify the two uses fit together on this ABI.
     with (tmp / WALT / "layout.c").open("a") as out:
@@ -166,10 +170,13 @@ def probe(args, tmp):
     enabled, extra = profile(args, cpu, cache)
     modules = prepare(tmp, args, cpu, enabled)
     flags = ["-I" + str(tmp / "ack/include")] + compile_flags(tmp, args, cache, device) + extra
+    require(enabled.get("CONFIG_QCOM_MINIDUMP") == "m" and
+            enabled.get("CONFIG_QCOM_MINIDUMP_PANIC_DUMP") == "y", "review WALT diagnostic selection")
     check_core(tmp, cache, tools)
     results = {}
+    walt_flags = flags + ["-DCONFIG_QCOM_MINIDUMP_MODULE=1", "-DCONFIG_QCOM_MINIDUMP_PANIC_DUMP=1"]
     for name, srcs in modules.items():
-        opts = flags if name == WALT_MODULE else flags + ["-I" + str(srcs[0].parent)]
+        opts = walt_flags if name == WALT_MODULE else flags + ["-I" + str(srcs[0].parent)]
         results[name] = compile_module(tmp, cache, tools, opts, name, srcs)
         print(f"{name}: {len(srcs)} files, {len(results[name][2])} IR exports", flush=True)
     for module, required in ((SA, {"sa_set_cpu_capacity", "ta_task", "bg_task", "fg_task",
@@ -179,14 +186,30 @@ def probe(args, tmp):
         require(required <= results[module][2], f"missing IR exports from {module}")
     require({"benchmark_init", "sched_assist_spread_tasks"} <= results[WALT_MODULE][0],
             "missing Oplus WALT objects")
-    require({STORAGE, "sa_set_cpu_capacity", "oplus_scale_capacity"} <= results[WALT_MODULE][1],
+    require({STORAGE, READY, "sa_set_cpu_capacity", "oplus_scale_capacity"} <= results[WALT_MODULE][1],
             "missing WALT capacity or storage consumers")
+    from minidump_probe import probe as diagnose, timestamp_layout
+    from ufs_probe import kcfi
+    args_md = argparse.Namespace(**{**vars(args), "cases": False, "require_kmi": True})
+    diagnostic_modules = {}
+    layout = timestamp_layout(tmp, tools, cache, walt_flags, "scheduler")
+    diagnostic, _ = diagnose(args_md, tmp, scheduler_layout=layout, modules=diagnostic_modules)
+    require(diagnostic.get(READY) == "minidump", "missing WALT timestamp registration")
+    caller = run(tools / "llvm-dis", tmp / "walt.bc", "-o", "-")
+    target = run(tools / "llvm-dis", tmp / "minidump_log.bc", "-o", "-")
+    key = kcfi(target, READY, "define")
+    require(kcfi(caller, READY, "declare") == key, "WALT registration prototype mismatch")
+    print(f"WALT -> minidump: {READY} = {key:#010x}")
     providers = set()
     for path in (args.bin / "common/kernel_aarch64/Module.symvers",
                  device / "smem/smem_Module.symvers", device / "socinfo/socinfo_Module.symvers"):
         providers.update(line.split()[1] for line in path.read_text().splitlines())
+    # Keep the registration in the dependency graph, not in the GKI symbol set.
+    results.update(diagnostic_modules)
     order, gaps = dependencies(results, providers)
-    require(order == (SA, EAS, FB, WALT_MODULE), f"unexpected dependency order {order}")
+    require(order.index("minidump") < order.index(WALT_MODULE) and
+            tuple(m for m in order if m not in diagnostic_modules) == (SA, EAS, FB, WALT_MODULE),
+            f"unexpected dependency order {order}")
     print("Candidate order:", " -> ".join(order))
     print("Unresolved against real symvers:", ", ".join(sorted(gaps)) or "none")
     print("IR only. No kernel rebuild, DDK link, modpost, CRC, boot or hardware validation.")
