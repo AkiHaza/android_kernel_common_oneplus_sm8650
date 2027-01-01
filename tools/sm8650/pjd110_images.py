@@ -115,6 +115,9 @@ def extract(args, tmp, report):
     for mod in ("rmnet_shs", "rmnet_perf", "rmnet_offload"):
         for op in ("-r", "-a"):
             require(f"modprobe {op} -d /vendor/lib/modules {mod}" in nic, f"review reload of {mod}")
+    if getattr(args, "baseline", None):
+        erofs("vendor", "vendor.sh", "/bin/vendor_modprobe.sh")
+        erofs("vendor", "system.sh", "/bin/system_dlkm_modprobe.sh")
     for name in ("boot", "init_boot", "vendor_boot"):
         header = subprocess.check_output([tools / "unpack_bootimg", "--boot_img", paths[name],
                                           "--out", tmp / name])

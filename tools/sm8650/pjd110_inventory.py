@@ -260,6 +260,7 @@ def compare_build(args, tmp, report, order, hard, graph):
         (report / "matched-with-performance.txt").write_text("".join(n + "\n" for n in sorted(expanded)))
         print("Stock and candidate MSM performance exports, WALT, PMU and SCMI dependencies checked.")
         size_check(args.lz4, tmp, "partial-with-performance", built, expanded)
+    return built
 
 
 def inventory(args, tmp, report):
@@ -292,7 +293,12 @@ def inventory(args, tmp, report):
     report_sources(report, layout, modules, hard, records)
     for label, group in (("stock-early", hard), ("stock-vendor", r | v), ("stock-all", modules)):
         size_check(args.lz4, tmp, label, modules, group)
-    compare_build(args, tmp, report, first, hard, graph)
+    built = compare_build(args, tmp, report, first, hard, graph)
+    if args.baseline:
+        from pjd110_boot import audit
+        gki = audit(args, tmp, report, modules, hard, records, built, dependencies(vd / "modules.dep"))
+        size_check(args.lz4, tmp, "system-6.18", gki, gki.keys())
+        size_check(args.lz4, tmp, "combined-6.18", built | gki, built.keys() | gki.keys())
 
 
 def main():
@@ -301,7 +307,11 @@ def main():
         parser.add_argument(name, type=lambda p: Path(p).resolve(strict=True))
     parser.add_argument("--lz4", default="lz4")
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--baseline", type=Path, help="private CN01 text from pjd110_live.sh")
+    parser.add_argument("--target-symvers", type=Path, help="target 6.18 kernel Module.symvers")
     args = parser.parse_args()
+    if bool(args.baseline) != bool(args.target_symvers):
+        parser.error("--baseline and --target-symvers must be supplied together")
     os.environ["LC_ALL"] = "C"
     report = args.report.resolve()
     require(not report.is_relative_to(args.firmware), "report must be outside the firmware directory")
@@ -316,5 +326,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))
