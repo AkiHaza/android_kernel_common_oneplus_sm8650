@@ -11,6 +11,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from check_callbacks import call_words
 from verify_gunyah import require, run
 from walt_probe import cached_flags, compile_module
 from workspace import HERE, git, projects
@@ -102,6 +103,15 @@ def prepare(tmp, args):
     for patch in ("ufs-query", "ufs-feature"):
         subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
                         HERE / f"patches/{patch}-probe.patch"], cwd=tmp, check=True)
+    if getattr(args, "hooks", False):
+        shutil.copyfile(src / "ufs-qcom.c", host / "ufs-qcom.c")
+        shutil.copyfile(HERE / "ufs-feature-hooks.h", vendor / "ufs-feature-hooks.h")
+        subprocess.run(["git", "apply", "--no-index", "--unidiff-zero",
+                        HERE / "patches/ufs-hooks-probe.patch"], cwd=tmp, check=True)
+        code = (host / "ufs-qcom.c").read_text()
+        require(code.count("ufsf_register_hooks(hba)") == 1 and
+                code.count("ufsf_unregister_hooks(hba)") == 3 and
+                "ufs_samsung_register_hooks" not in code, "unexpected host hook lifecycle")
     return [vendor / (name + ".c") for name in FEATURES]
 
 
@@ -151,6 +161,22 @@ def probe(tmp, args):
     require({EXT, "ufshcd_query_flag_retry", "ufshcd_read_desc_param", "ufshcd_ahit_disable",
              "ufshcd_ahit_enable", "blk_mq_quiesce_tagset", "blk_mq_unquiesce_tagset"} <= imports,
             "missing TW, WB or HID path")
+    if args.hooks:
+        hooks = {"__tracepoint_android_vh_ufs_" + name
+                 for name in ("prepare_command", "transfer_rsp_status", "update_sdev")}
+        require(hooks | {"tracepoint_probe_unregister", "synchronize_rcu_tasks_trace",
+                         "synchronize_rcu", "scsi_alloc_request", "blk_execute_rq"} <= imports,
+                "missing UFS feature hook or request lifetime path")
+        require({"ufsf_register_hooks", "ufsf_unregister_hooks"} <= defined,
+                "missing UFS hook entry points")
+        ir = run(tools / "llvm-dis", tmp / "ufsfeature.bc", "-o", "-")
+        kernel = args.bin / "common/kernel_aarch64/vmlinux"
+        for name in ("prepare_command", "transfer_rsp_status", "update_sdev"):
+            fn = "__traceiter_android_vh_ufs_" + name
+            asm = run(tools / "llvm-objdump", "--disassemble-symbols=" + fn, kernel)
+            target = kcfi(ir, "ufsf_" + name, "define")
+            require(f"<{fn}>:" in asm and call_words(asm) == [target], f"kCFI mismatch: {fn}")
+            print(f"vmlinux -> candidate IR: {fn} = {target:#010x}")
     check_types(*(run(tools / "llvm-dis", tmp / (name + ".bc"), "-o", "-")
                   for name in ("ufshcd", "ufsfeature-mimic")))
     symvers = args.bin / "common/kernel_aarch64/Module.symvers"
@@ -169,6 +195,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "bin", "msm61"):
         parser.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
+    parser.add_argument("--hooks", action="store_true", help="probe the host-scoped callbacks too")
     parser.add_argument("--require-kmi", action="store_true")
     args = parser.parse_args()
     check_inputs(args)

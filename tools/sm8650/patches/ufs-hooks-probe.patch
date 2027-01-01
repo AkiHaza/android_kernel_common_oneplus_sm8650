@@ -1,0 +1,211 @@
+diff --git a/drivers/ufs/host/vendor/ufsfeature.h b/drivers/ufs/host/vendor/ufsfeature.h
+--- a/drivers/ufs/host/vendor/ufsfeature.h
++++ b/drivers/ufs/host/vendor/ufsfeature.h
+@@ -129 +129,4 @@
+-	bool issue_ioctl;
++	struct mutex ctx_lock;
++	struct request *ctx_req;
++	bool hooks_registered;
++	bool active;
+@@ -165,0 +169,2 @@
++int ufsf_register_hooks(struct ufs_hba *hba);
++void ufsf_unregister_hooks(struct ufs_hba *hba);
+diff --git a/drivers/ufs/host/vendor/ufsfeature.c b/drivers/ufs/host/vendor/ufsfeature.c
+--- a/drivers/ufs/host/vendor/ufsfeature.c
++++ b/drivers/ufs/host/vendor/ufsfeature.c
+@@ -172 +171,0 @@
+-	struct scsi_sense_hdr sshdr;
+@@ -173,0 +173,3 @@
++	struct scsi_cmnd *cmd;
++	struct request *rq;
++	blk_status_t status;
+@@ -175,4 +177,3 @@
+-	const struct scsi_exec_args args = {
+-		.sshdr = &sshdr,
+-	};
+-
++
++	if (!ufsf_is_valid_lun(lun) || len <= 0 || len > IOCTL_DEV_CTX_MAX_SIZE)
++		return -EINVAL;
+@@ -180,2 +181 @@
+-	if (!sdev) {
+-		WARN_MSG("cannot find scsi_device");
++	if (!sdev)
+@@ -183,7 +183,41 @@
+-	}
+-
+-	ufsf->issue_ioctl = true;
+-	ret = scsi_execute_cmd(sdev, cdb, REQ_OP_DRV_IN, buf, len,
+-			       msecs_to_jiffies(30000), 3, &args);
+-	ufsf->issue_ioctl = false;
+-
++	ret = ufsf_get_scsi_device(ufsf->hba, sdev);
++	if (ret)
++		return ret;
++
++	/* As in scsi_execute_cmd(), but retain the identity of this request. */
++	mutex_lock(&ufsf->ctx_lock);
++	rq = scsi_alloc_request(sdev->request_queue, REQ_OP_DRV_IN, 0);
++	if (IS_ERR(rq)) {
++		ret = PTR_ERR(rq);
++		goto out_unlock;
++	}
++	ret = blk_rq_map_kern(rq, buf, len, GFP_NOIO);
++	if (ret)
++		goto out_free;
++	cmd = blk_mq_rq_to_pdu(rq);
++	cmd->cmd_len = COMMAND_SIZE(cdb[0]);
++	memcpy(cmd->cmnd, cdb, cmd->cmd_len);
++	cmd->allowed = 3;
++	rq->timeout = msecs_to_jiffies(30000);
++	rq->rq_flags |= RQF_QUIET;
++
++	WRITE_ONCE(ufsf->ctx_req, rq);
++	status = blk_execute_rq(rq, true);
++	WRITE_ONCE(ufsf->ctx_req, NULL);
++	ret = blk_status_to_errno(status);
++	if (!ret && cmd->result)
++		ret = -EIO;
++	if (!ret && scsi_get_resid(cmd)) {
++		unsigned int resid = scsi_get_resid(cmd);
++
++		/* Match the ACK passthrough policy for partial transfers. */
++		if (resid > len)
++			ret = -EIO;
++		else
++			memset((u8 *)buf + len - resid, 0, resid);
++	}
++out_free:
++	blk_mq_free_request(rq);
++out_unlock:
++	mutex_unlock(&ufsf->ctx_lock);
++	scsi_device_put(sdev);
+@@ -282,0 +317,2 @@
++	if (!ioctl_data->buf_size || ioctl_data->buf_size > buf_len)
++		return -EINVAL;
+@@ -454,0 +491 @@
++		return;
+@@ -493 +530 @@
+-	return lun < UFS_UPIU_MAX_GENERAL_LUN;
++	return lun >= 0 && lun < UFS_UPIU_MAX_GENERAL_LUN;
+@@ -499 +536 @@
+-	if (!ufsf_is_valid_lun(sdev->lun))
++	if (sdev->lun >= UFS_UPIU_MAX_GENERAL_LUN)
+@@ -688 +725,3 @@
+-	ufsf->hba = hba;
++	if (READ_ONCE(ufsf->active))
++		return;
++
+@@ -690 +729 @@
+-	ufsf->issue_ioctl = false;
++	mutex_init(&ufsf->ctx_lock);
+@@ -701,0 +741 @@
++	smp_store_release(&ufsf->active, true);
+@@ -740,8 +780,12 @@
+-	int ctx_lba = get_unaligned_be32(lrbp->cmd->cmnd + 2);
+-
+-	if (unlikely(ufsf->issue_ioctl == true &&
+-	    ctx_lba == READ10_DEBUG_LBA)) {
+-		lrbp->lun = READ10_DEBUG_LUN;
+-		INFO_MSG("lun 0x%X lba 0x%X", lrbp->lun, ctx_lba);
+-	}
+-}
++	const u8 *cdb = lrbp->cmd->cmnd;
++
++	if (lrbp->cmd->cmd_len != 10 || cdb[0] != READ_10 || cdb[1] != 0x02 ||
++	    get_unaligned_be32(cdb + 2) != READ10_DEBUG_LBA)
++		return;
++
++	/* ACK has already built the UPIU before android_vh_ufs_prepare_command. */
++	lrbp->lun = READ10_DEBUG_LUN;
++	lrbp->ucd_req_ptr->header.lun = lrbp->lun;
++}
++
++#include "ufs-feature-hooks.h"
+diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
+--- a/drivers/ufs/host/ufs-qcom.c
++++ b/drivers/ufs/host/ufs-qcom.c
+@@ -187,3 +186,0 @@
+-#if defined(CONFIG_UFSFEATURE)
+-static void ufs_samsung_register_hooks(void);
+-#endif
+@@ -1288,42 +1284,0 @@
+-
+-#if defined(CONFIG_UFSFEATURE)
+-static void ufs_vh_prep_fn(void *data, struct ufs_hba *hba,
+-			struct request *rq, struct ufshcd_lrb *lrbp, int *err)
+-{
+-	ufsf_change_lun(ufs_qcom_get_ufsf(hba), lrbp);
+-	*err = ufsf_prep_fn(ufs_qcom_get_ufsf(hba), lrbp);
+-}
+-
+-static void ufs_vh_compl_command(void *data, struct ufs_hba *hba,
+-			struct ufshcd_lrb *lrbp)
+-{
+-	struct utp_upiu_header *header = &lrbp->ucd_rsp_ptr->header;
+-	struct scsi_cmnd *cmd = lrbp->cmd;
+-	int scsi_status, result, ocs;
+-
+-	if (!cmd)
+-		return;
+-
+-	ocs = le32_to_cpu(lrbp->utr_descriptor_ptr->header.dword_2) & MASK_OCS;
+-	if (ocs != OCS_SUCCESS)
+-		return;
+-
+-	result = be32_to_cpu(header->dword_0) >> 24;
+-	if (result != UPIU_TRANSACTION_RESPONSE)
+-		return;
+-
+-	scsi_status = be32_to_cpu(header->dword_1) & MASK_SCSI_STATUS;
+-	if (scsi_status != SAM_STAT_GOOD)
+-		return;
+-
+-	ufsf_upiu_check_for_ccd(lrbp);
+-}
+-
+-static void ufs_vh_update_sdev(void *data, struct scsi_device *sdev)
+-{
+-	struct ufs_hba *hba = shost_priv(sdev->host);
+-	struct ufsf_feature *ufsf = ufs_qcom_get_ufsf(hba);
+-
+-	ufsf_slave_configure(ufsf, sdev);
+-}
+-#endif
+@@ -4763,0 +4719,5 @@
++#if defined(CONFIG_UFSFEATURE)
++	err = ufsf_register_hooks(hba);
++	if (err)
++		goto out_variant_clear;
++#endif
+@@ -4990,0 +4951,3 @@
++#if defined(CONFIG_UFSFEATURE)
++	ufsf_unregister_hooks(hba);
++#endif
+@@ -4998,0 +4962,4 @@
++
++#if defined(CONFIG_UFSFEATURE)
++	ufsf_unregister_hooks(hba);
++#endif
+@@ -6100 +6067 @@
+-	/* Register hook for samsung feature */
++#if defined(CONFIG_UFSFEATURE)
+@@ -6102 +6068,0 @@
+-		ufs_samsung_register_hooks();
+@@ -6107,0 +6074 @@
++#endif
+@@ -6950,12 +6916,0 @@
+-#if defined(CONFIG_UFSFEATURE)
+-static void ufs_samsung_register_hooks(void)
+-{
+-	register_trace_android_vh_ufs_prepare_command(
+-			ufs_vh_prep_fn, NULL);
+-	register_trace_android_vh_ufs_compl_command(
+-			ufs_vh_compl_command, NULL);
+-	register_trace_android_vh_ufs_update_sdev(
+-			ufs_vh_update_sdev, NULL);
+-}
+-#endif
+-
+@@ -7091,0 +7047 @@
++	ufsf_unregister_hooks(hba);
