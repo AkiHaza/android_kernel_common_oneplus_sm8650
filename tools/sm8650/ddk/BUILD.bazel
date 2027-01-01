@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+load("//build/kernel/kleaf:kernel.bzl", "ddk_config", "ddk_headers", "ddk_module")
+
+# Pineapple is shared. Keep project-specific DT and Oplus selections separate.
+_GKI = "//common:kernel_aarch64"
+
+ddk_config(
+    name = "pineapple_config",
+    kernel_build = _GKI,
+    kconfigs = [
+        "arm64/Kconfig",
+        "virt/Kconfig",
+    ],
+    defconfig = "pineapple_defconfig",
+)
+
+ddk_headers(
+    name = "gunyah_headers",
+    hdrs = [
+        "arch_include/asm/gunyah/hcall.h",
+        "include/linux/gunyah/gh_common.h",
+        "include/linux/gunyah/gh_dbl.h",
+        "include/linux/gunyah/gh_errno.h",
+        "include/linux/gunyah/gh_msgq.h",
+        "include/linux/gunyah/gh_rm_drv.h",
+        "include/linux/gunyah/hcall_common.h",
+    ],
+    includes = [
+        "arch_include",
+        "include",
+    ],
+)
+
+ddk_module(
+    name = "gh_arm_drv",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "arm64/gh_arm.c",
+        "arm64/irq.c",
+        "arm64/reset.c",
+        "arm64/reset.h",
+    ],
+    deps = [":gunyah_headers"],
+    out = "gh_arm_drv.ko",
+)
+
+ddk_module(
+    name = "gh_dbl",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "virt/gh_dbl.c",
+        "virt/hcall_dbl.h",
+    ],
+    deps = [":gunyah_headers"],
+    out = "gh_dbl.ko",
+)
+
+ddk_module(
+    name = "gh_msgq",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = [
+        "msgq/gh_msgq.c",
+        "msgq/hcall_msgq.h",
+    ],
+    deps = [":gunyah_headers"],
+    out = "gh_msgq.ko",
+)
+
+filegroup(
+    name = "pineapple_gunyah_base",
+    srcs = [
+        ":gh_arm_drv",
+        ":gh_dbl",
+        ":gh_msgq",
+    ],
+    visibility = ["//visibility:public"],
+)
