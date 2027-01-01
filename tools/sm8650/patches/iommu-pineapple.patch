@@ -1,0 +1,353 @@
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -1988 +1988 @@
+-	struct device_node *np;
++	struct device_node *np __free(device_node) = NULL;
+@@ -1993 +1993 @@
+-		np = dev->of_node;
++		np = of_node_get(dev->of_node);
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.c
+@@ -1730 +1730 @@
+-	qcom_free_io_pgtable_ops(smmu_domain->pgtbl_ops);
++	qcom_free_io_pgtable_ops(pgtbl_ops);
+@@ -1792 +1792 @@
+-	struct arm_smmu_master_cfg *cfg = dev ? dev_iommu_priv_get(dev) : NULL;
++	struct arm_smmu_master_cfg *cfg = dev_iommu_priv_get(dev);
+@@ -1808,4 +1808 @@
+-	if (cfg && cfg->smmu)
+-		smmu_domain->domain.pgsize_bitmap = cfg->smmu->pgsize_bitmap;
+-	else
+-		smmu_domain->domain.pgsize_bitmap = -1UL;
++	smmu_domain->domain.pgsize_bitmap = cfg->smmu->pgsize_bitmap;
+@@ -1979 +1976 @@
+-	return np ? np : dev->of_node;
++	return np ? np : of_node_get(dev->of_node);
+@@ -1984 +1981 @@
+-	struct device_node *np = arm_smmu_get_of_node(dev);
++	struct device_node *np __free(device_node) = arm_smmu_get_of_node(dev);
+@@ -2211 +2208 @@
+-	struct device_node *np;
++	struct device_node *np __free(device_node) = NULL;
+@@ -2306 +2303 @@
+-	struct device_node *np;
++	struct device_node *np __free(device_node) = NULL;
+@@ -2332 +2329,4 @@
+-	data.np = of_parse_phandle(dev->of_node, "qcom,iommu-group", 0);
++	struct device_node *np __free(device_node) =
++		of_parse_phandle(dev->of_node, "qcom,iommu-group", 0);
++
++	data.np = np;
+@@ -2780,0 +2781,3 @@
++	ret = qcom_pool_read(dev, &cfg->pool);
++	if (ret)
++		goto out_cfg_free;
+@@ -2800,0 +2804,2 @@
++	dev_iommu_priv_set(dev, NULL);
++	kfree(cfg->pool.ranges);
+@@ -2820,0 +2826,2 @@
++	dev_iommu_priv_set(dev, NULL);
++	kfree(cfg->pool.ranges);
+@@ -2926,0 +2934,12 @@
++static int arm_smmu_reserve_gap(void *arg, u64 first, u64 last)
++{
++	struct iommu_resv_region *region;
++
++	region = iommu_alloc_resv_region(first, last - first + 1, 0,
++					 IOMMU_RESV_RESERVED, GFP_KERNEL);
++	if (!region)
++		return -ENOMEM;
++	list_add_tail(&region->list, (struct list_head *)arg);
++	return 0;
++}
++
+@@ -2929,0 +2949 @@
++	struct arm_smmu_master_cfg *cfg = dev_iommu_priv_get(dev);
+@@ -2931 +2950,0 @@
+-	struct device_node *np;
+@@ -2934,9 +2953,2 @@
+-	if (dev->of_node) {
+-		np = of_parse_phandle(dev->of_node, "qcom,iommu-group", 0);
+-		if (!np)
+-			np = dev->of_node;
+-
+-		if (of_property_present(np, "qcom,iommu-dma-addr-pool"))
+-			WARN(1, "%s: qcom,iommu-dma-addr-pool is deprecated. Switch to using iommu-addresses.",
+-				dev_name(dev));
+-	}
++	if (cfg && qcom_pool_gaps(&cfg->pool, arm_smmu_reserve_gap, head))
++		dev_err(dev, "Failed to describe reserved IOVA ranges\n");
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.h
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+@@ -14,0 +15 @@
++#include "../../iommu-pool.h"
+@@ -538,0 +540 @@
++	struct qcom_dma_pool		pool;
+--- a/drivers/iommu/dma-mapping-fast.c
++++ b/drivers/iommu/dma-mapping-fast.c
+@@ -21,0 +22 @@
++#include "iommu-pool.h"
+@@ -935,4 +936,5 @@
+-static void fast_smmu_reserve_msi_iova(struct device *dev, struct dma_fast_smmu_mapping *fast)
+-{
+-	dma_addr_t msi_iova_base, msi_iova_end;
+-	u32 msi_size;
++/* Before publishing the mapping, reserve the doorbell in the same bitmap. */
++static int fast_smmu_reserve_msi_iova(struct device *dev, struct dma_fast_smmu_mapping *fast)
++{
++	dma_addr_t base;
++	u32 size;
+@@ -940,33 +942,34 @@
+-	unsigned long flags;
+-
+-	mutex_lock(&fast->msi_cookie_init_lock);
+-	spin_lock_irqsave(&fast->lock, flags);
+-
+-	/* MSI cookie has already been setup. */
+-	if (fast->domain->iova_cookie)
+-		goto out;
+-
+-	if (qcom_iommu_get_msi_size(dev, &msi_size) < 0)
+-		goto out;
+-
+-	msi_iova_base = __fast_smmu_alloc_iova(fast, 0, msi_size);
+-	if (msi_iova_base == DMA_MAPPING_ERROR) {
+-		dev_err(dev, "iova allocator failed to reserve MSI range of size: 0x%x\n",
+-			msi_size);
+-		goto out;
+-	}
+-	msi_iova_end = msi_iova_base + msi_size - 1;
+-	dev_dbg(dev, "iova allocator reserved 0x%pad-0x%pad for MSI\n", &msi_iova_base,
+-		&msi_iova_end);
+-	spin_unlock_irqrestore(&fast->lock, flags);
+-
+-	ret = iommu_get_msi_cookie(fast->domain, msi_iova_base);
+-	spin_lock_irqsave(&fast->lock, flags);
+-	if (ret < 0) {
+-		dev_err(dev, "failed to obtain MSI iova cookie rc: %d\n", ret);
+-		__fast_smmu_free_iova(fast, msi_iova_base, msi_size);
+-	}
+-
+-out:
+-	spin_unlock_irqrestore(&fast->lock, flags);
+-	mutex_unlock(&fast->msi_cookie_init_lock);
++
++	ret = qcom_iommu_get_msi_size(dev, &size);
++	if (ret == -ENODEV)
++		return 0;
++	if (ret)
++		return ret;
++	if (!size || size > fast->size || !IS_ALIGNED(size, FAST_PAGE_SIZE))
++		return -EINVAL;
++	if (fast->domain->type != IOMMU_DOMAIN_UNMANAGED ||
++	    fast->domain->cookie_type != IOMMU_COOKIE_NONE)
++		return -EINVAL;
++
++	base = __fast_smmu_alloc_iova(fast, 0, size);
++	if (base == DMA_MAPPING_ERROR)
++		return -ENOSPC;
++	ret = iommu_get_msi_cookie(fast->domain, base);
++	if (ret)
++		__fast_smmu_free_iova(fast, base, size);
++	return ret;
++}
++
++static int fast_smmu_reserve_gap(void *arg, u64 first, u64 last)
++{
++	struct dma_fast_smmu_mapping *fast = arg;
++	u64 lo = max_t(u64, first, fast->base);
++	u64 hi = min_t(u64, last, fast->base + fast->size - 1);
++
++	if (lo > hi)
++		return 0;
++	lo = (lo - fast->base) >> FAST_PAGE_SHIFT;
++	hi = (hi - fast->base) >> FAST_PAGE_SHIFT;
++	bitmap_set(fast->bitmap, lo, hi - lo + 1);
++	bitmap_set(fast->clean_bitmap, lo, hi - lo + 1);
++	return 0;
+@@ -976 +979 @@
+-		struct dma_fast_smmu_mapping *fast)
++					    struct dma_fast_smmu_mapping *fast)
+@@ -980 +982,0 @@
+-	struct dma_fast_smmu_mapping *mapping = dev_get_mapping(dev);
+@@ -987 +989 @@
+-	spin_lock_irqsave(&mapping->lock, flags);
++	spin_lock_irqsave(&fast->lock, flags);
+@@ -989,12 +991,5 @@
+-		unsigned long lo, hi;
+-
+-		lo = max(fast->base, region->start);
+-		hi = min(fast->base + fast->size - 1,
+-			 region->start + region->length - 1);
+-
+-		lo = (lo - fast->base) >> FAST_PAGE_SHIFT;
+-		hi = (hi - fast->base) >> FAST_PAGE_SHIFT;
+-		bitmap_set(fast->bitmap, lo, hi - lo + 1);
+-		bitmap_set(fast->clean_bitmap, lo, hi - lo + 1);
+-	}
+-	spin_unlock_irqrestore(&mapping->lock, flags);
++		if (region->length)
++			fast_smmu_reserve_gap(fast, region->start,
++					      region->start + (region->length - 1));
++	}
++	spin_unlock_irqrestore(&fast->lock, flags);
+@@ -1002,8 +997,4 @@
+-
+-	fast_smmu_reserve_msi_iova(dev, fast);
+-}
+-
+-void fast_smmu_put_dma_cookie(struct iommu_domain *domain)
+-{
+-	struct dma_fast_smmu_mapping *fast = fast_smmu_remove_mapping(domain);
+-
++}
++
++static void fast_smmu_free_mapping(struct dma_fast_smmu_mapping *fast)
++{
+@@ -1012,12 +1003,4 @@
+-
+-	if (fast->iovad) {
+-		put_iova_domain(fast->iovad);
+-		kfree(fast->iovad);
+-	}
+-
+-	if (fast->bitmap)
+-		kvfree(fast->bitmap);
+-
+-	if (fast->clean_bitmap)
+-		kvfree(fast->clean_bitmap);
+-
++	put_iova_domain(fast->iovad);
++	kfree(fast->iovad);
++	kvfree(fast->bitmap);
++	kvfree(fast->clean_bitmap);
+@@ -1024,0 +1008,5 @@
++}
++
++void fast_smmu_put_dma_cookie(struct iommu_domain *domain)
++{
++	fast_smmu_free_mapping(fast_smmu_remove_mapping(domain));
+@@ -1040,0 +1029,2 @@
++	struct qcom_dma_pool pool;
++	int ret;
+@@ -1055 +1045 @@
+-	if (dma_base >= dma_end) {
++	if (dma_base >= dma_end || !IS_ALIGNED(dma_base | size, FAST_PAGE_SIZE)) {
+@@ -1066,2 +1055,0 @@
+-	fast_smmu_add_mapping(fast);
+-
+@@ -1068,0 +1057,14 @@
++
++	/* Enforce the pool even if the generic reserved-region list is incomplete. */
++	ret = qcom_pool_read(dev, &pool);
++	if (ret)
++		goto err_free;
++	qcom_pool_gaps(&pool, fast_smmu_reserve_gap, fast);
++	kfree(pool.ranges);
++	fast_smmu_reserve_iommu_regions(dev, fast);
++	ret = fast_smmu_reserve_msi_iova(dev, fast);
++	if (ret)
++		goto err_free;
++	ret = fast_smmu_add_mapping(fast);
++	if (ret)
++		goto err_free;
+@@ -1073,0 +1076,4 @@
++
++err_free:
++	fast_smmu_free_mapping(fast);
++	return ret;
+--- a/drivers/iommu/qcom-iommu-util.c
++++ b/drivers/iommu/qcom-iommu-util.c
+@@ -22,0 +23 @@
++#include "iommu-pool.h"
+@@ -44 +45 @@
+-	return np ? np : dev->of_node;
++	return np ? np : of_node_get(dev->of_node);
+@@ -50 +51 @@
+-	struct device_node *np;
++	struct device_node *np __free(device_node) = NULL;
+@@ -61,0 +63,2 @@
++	if (len <= 0 || len % sizeof(u32))
++		return -EINVAL;
+@@ -65 +68 @@
+-	if (!naddr || !nsize || len % (naddr + nsize)) {
++	if (naddr < 1 || naddr > 2 || nsize < 1 || nsize > 2 || len % (naddr + nsize)) {
+@@ -96 +99 @@
+-	u64 end = start + of_read_number(p + naddr, nsize) - 1;
++	u64 size = of_read_number(p + naddr, nsize);
+@@ -99 +102 @@
+-	if (start >= SZ_4G || end >= SZ_4G) {
++	if (!size || start >= SZ_4G || size > SZ_4G - start) {
+@@ -104,2 +107,2 @@
+-	range->base = min_not_zero(range->base, start);
+-	range->end = max(range->end, end);
++	range->base = min(range->base, start);
++	range->end = max(range->end, start + size - 1);
+@@ -195,0 +199 @@
++			of_node_put(it.node);
+@@ -253 +257 @@
+-	struct iova_range geometry_range = {};
++	struct iova_range geometry_range = { .base = U64_MAX };
+@@ -259,21 +263,17 @@
+-	struct device_node *np;
+-
+-	if (!dev || !ret_iova_base || !ret_iova_end)
+-		return -EINVAL;
+-
+-	np = qcom_iommu_group_parse_phandle(dev);
+-	if (!np)
+-		return -EINVAL;
+-
+-	get_addr_range_cb_data.arg = &dma_range;
+-
+-	/*
+-	 * Legacy property - should be removed post kernel version 6.6.
+-	 */
+-	if (of_property_present(np, "qcom,iommu-dma-addr-pool")) {
+-		WARN(1, "qcom,iommu-dma-addr-pool is deprecated. Switch to using iommu-addresses.");
+-		return -EINVAL;
+-	}
+-
+-	ret = get_iova_range_from_iommu_addresses(dev, &dma_range,
+-						  fastmap_max_iova);
++	struct qcom_dma_pool pool;
++
++	if (!dev || !dev->of_node || !ret_iova_base || !ret_iova_end)
++		return -EINVAL;
++	ret = qcom_pool_read(dev, &pool);
++	if (ret)
++		return ret;
++	if (pool.count) {
++		dma_range.base = pool.ranges[0].first;
++		dma_range.end = pool.ranges[pool.count - 1].last;
++		kfree(pool.ranges);
++		if (dma_range.end > fastmap_max_iova)
++			return -ERANGE;
++	} else {
++		ret = get_iova_range_from_iommu_addresses(dev, &dma_range,
++							  fastmap_max_iova);
++	}
+@@ -388,6 +388,8 @@
+-	struct device_node *np = qcom_iommu_group_parse_phandle(dev);
+-
+-	if (!np)
+-		return -EINVAL;
+-
+-	return of_property_read_u32(np, "qcom,iommu-msi-size", msi_size);
++	struct device_node *np __free(device_node) = qcom_iommu_group_parse_phandle(dev);
++	const char *prop = "qcom,iommu-msi-size";
++
++	if (!np || !of_property_present(np, prop))
++		return -ENODEV;
++	if (of_property_count_u32_elems(np, prop) != 1)
++		return -EINVAL;
++	return of_property_read_u32(np, prop, msi_size);
+@@ -777 +778,0 @@
+-	dma_mapping_fast_init,
+@@ -780,0 +782,2 @@
++	/* Restricted hook registration must be the final fallible step. */
++	dma_mapping_fast_init,
+@@ -785 +787,0 @@
+-	NULL, /* dma_mapping_fast_exit */
+@@ -788,0 +791 @@
++	NULL, /* dma_mapping_fast_init */

@@ -124,6 +124,9 @@ def read_module(path, package, sources, release, scm, providers):
     if name == "qcom_scm":
         # CONFIG_QCOM_QSEECOM depends on QCOM_SCM=y. This target has SCM=m.
         expected -= {"qcom_scm_qseecom_app_get_id", "qcom_scm_qseecom_app_send"}
+    if name == "qcom_iommu_util":
+        # This notifier exists only with CONFIG_IOMMU_IO_PGTABLE_FAST_PROVE_TLB.
+        expected.remove("av8l_register_notify")
     require(set(exports) == expected, f"{name}: export difference {set(exports) ^ expected}")
     register(providers, name, exports)
     deps = {normalize(m) for m in run("modinfo", "-F", "depends", path).split(",") if m}
@@ -139,7 +142,10 @@ def main():
     group.add_argument("--early", action="store_true", help="check pineapple_early")
     group.add_argument("--platform", action="store_true", help="check pineapple_platform")
     group.add_argument("--storage", action="store_true", help="check pineapple_storage")
+    group.add_argument("--iommu", action="store_true", help="check pineapple_iommu")
     args = parser.parse_args()
+    if args.iommu:
+        args.storage = True
     if args.storage:
         args.early = True
     revisions = {name: rev for name, rev, _, _ in projects()}
@@ -202,6 +208,18 @@ def main():
         require(not any(row.startswith(("CONFIG_CFI_PERMISSIVE=", "CONFIG_QTI_HW_KEY_MANAGER_V1=",
                                        "CONFIG_QTI_CRYPTO_TZ=", "CONFIG_REGULATOR_PROXY_CONSUMER_LEGACY="))
                         for row in active), "unexpected storage configuration")
+    if args.iommu:
+        from iommu_probe import OPTIONS, SOURCES as iommu
+        targets.update({name: ["iommu/" + str(src) for src in paths] for name, paths in iommu.items()})
+        current = set((device / "pineapple_iommu_config/out_dir/.config").read_text().splitlines())
+        expected = {s for s in active if s.startswith("CONFIG_") and "=" in s}
+        expected.update("CONFIG_" + item for item in OPTIONS)
+        expected.update({"CONFIG_ARM_SMMU_MMU_500_CPRE_ERRATA=y", "CONFIG_IOMMU_DEFAULT_DMA_STRICT=y",
+                         "CONFIG_IOMMU_DMA=y", "CONFIG_IOMMU_IO_PGTABLE_LPAE=y", "CONFIG_ARM_GIC_V3_ITS=y"})
+        require(expected <= current, f"IOMMU settings missing: {sorted(expected - current)}")
+        forbidden = ("CONFIG_ARM_SMMU_V3=", "CONFIG_DRM_MSM=", "CONFIG_CFI_PERMISSIVE=",
+                     "CONFIG_ARM_SMMU_QCOM_DEBUG=", "CONFIG_IOMMU_IO_PGTABLE_FAST_PROVE_TLB=")
+        require(not any(row.startswith(forbidden) for row in current), "unexpected IOMMU settings")
     providers = {}
     for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
         value, symbol, owner, *_ = row.split()
@@ -227,6 +245,17 @@ def main():
                 "debug_regulator": {"__tracepoint_suspend_resume"},
         }.items():
             require(symbols <= modules[name][0].keys(), f"missing storage dependency of {name}")
+    if args.iommu:
+        for name, symbols in {
+                "qcom_iommu_util": {"iommu_get_msi_cookie", "iommu_alloc_pages_node_sz", "iommu_free_pages",
+                                    "__tracepoint_android_rvh_iommu_setup_dma_ops", "qcom_scm_assign_mem"},
+                "arm_smmu": {"fast_smmu_init_mapping", "fast_smmu_put_dma_cookie", "iommu_logger_register",
+                             "qcom_iommu_get_fast_iova_range", "qcom_scm_qsmmu500_wait_safe_toggle"},
+        }.items():
+            require(symbols <= modules[name][0].keys(), f"missing IOMMU dependency of {name}")
+        util = device / "qcom_iommu_util/qcom_iommu_util.ko"
+        require("cleanup_module" not in run("readelf", "-Ws", util).split(),
+                "IOMMU utility owns restricted vendor hooks and must stay loaded")
     graph = {}
     matched = external = exported = 0
     for name, (imports, deps, count, signer) in modules.items():

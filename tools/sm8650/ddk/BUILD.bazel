@@ -718,3 +718,102 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+# Pineapple SMMUv2, including the Qualcomm fastmap path and KGSL interface.
+ddk_config(
+    name = "pineapple_iommu_config",
+    kernel_build = _GKI,
+    kconfigs = ["Kconfig.iommu"],
+    defconfig = "iommu_defconfig",
+    deps = [":pineapple_storage_config"],
+)
+
+ddk_headers(
+    name = "iommu_headers",
+    hdrs = [
+        "ack/drivers/iommu/dma-iommu.h",
+        "ack/drivers/iommu/iommu-pages.h",
+        "ack/drivers/iommu/iommu-priv.h",
+        "include/linux/dma-mapping-fast.h",
+        "include/linux/io-pgtable-fast.h",
+        "include/linux/msm_dma_iommu_mapping.h",
+        "include/linux/qcom-dma-mapping.h",
+        "include/linux/qcom-io-pgtable.h",
+        "include/linux/qcom-iommu-util.h",
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.h",
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu-trace.h",
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu.h",
+        "iommu/drivers/iommu/iommu-logger.h",
+        "iommu/drivers/iommu/iommu-pool.h",
+        "iommu/drivers/iommu/qcom-dma-iommu-generic.h",
+        "iommu/drivers/iommu/qcom-io-pgtable-alloc.h",
+        "iommu/include/linux/adreno-smmu-priv.h",
+    ],
+    includes = [
+        "ack",
+        "include",
+        "iommu/drivers/iommu",
+        "iommu/drivers/iommu/arm/arm-smmu",
+    ],
+    linux_includes = ["iommu/include"],
+)
+
+ddk_module(
+    name = "iommu-logger",
+    kernel_build = _GKI,
+    config = ":pineapple_iommu_config",
+    srcs = ["iommu/drivers/iommu/iommu-logger.c"],
+    deps = [":iommu_headers"],
+    out = "iommu-logger.ko",
+)
+
+ddk_module(
+    name = "msm_dma_iommu_mapping",
+    kernel_build = _GKI,
+    config = ":pineapple_iommu_config",
+    srcs = ["iommu/drivers/iommu/msm_dma_iommu_mapping.c"],
+    deps = [":iommu_headers"],
+    out = "msm_dma_iommu_mapping.ko",
+)
+
+ddk_module(
+    name = "qcom_iommu_util",
+    kernel_build = _GKI,
+    config = ":pineapple_iommu_config",
+    srcs = [
+        "iommu/drivers/iommu/qcom-iommu-util.c",
+        "iommu/drivers/iommu/qcom-dma-iommu-generic.c",
+        "iommu/drivers/iommu/io-pgtable-fast.c",
+        "iommu/drivers/iommu/dma-mapping-fast.c",
+        "iommu/drivers/iommu/qcom-io-pgtable-arm.c",
+        "iommu/drivers/iommu/qcom-io-pgtable-alloc.c",
+    ],
+    deps = [":iommu_headers", ":firmware_headers", ":qcom-scm"],
+    out = "qcom_iommu_util.ko",
+)
+
+ddk_module(
+    name = "arm_smmu",
+    kernel_build = _GKI,
+    config = ":pineapple_iommu_config",
+    srcs = [
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu-impl.c",
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu.c",
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c",
+        "iommu/drivers/iommu/arm/arm-smmu/arm-smmu-qcom-pm.c",
+    ],
+    deps = [":iommu_headers", ":firmware_headers", ":qcom-scm", ":iommu-logger", ":qcom_iommu_util"],
+    out = "arm_smmu.ko",
+)
+
+filegroup(
+    name = "pineapple_iommu",
+    srcs = [
+        ":pineapple_storage",
+        ":iommu-logger",
+        ":msm_dma_iommu_mapping",
+        ":qcom_iommu_util",
+        ":arm_smmu",
+    ],
+    visibility = ["//visibility:public"],
+)

@@ -68,6 +68,7 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("bazel_bin", type=Path)
     parser.add_argument("--storage", action="store_true", help="also check pineapple_storage")
+    parser.add_argument("--iommu", action="store_true", help="also check pineapple_iommu")
     args = parser.parse_args()
     tool = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-objdump"
     device = args.bazel_bin / "device/oneplus/sm8650"
@@ -91,7 +92,7 @@ def main():
     for function, handlers in sites.items():
         compare(tool, phy, "ufs_qcom_phy_" + function, qmp,
                 ["ufs_qcom_phy_qmp_v4_" + cb for cb in handlers])
-    if args.storage:
+    if args.storage or args.iommu:
         kernel = args.bazel_bin / "common/kernel_aarch64/vmlinux"
         for name, site, fn in (
                 ("device_info", "platform_probe", "devinfo_probe"),
@@ -110,6 +111,9 @@ def main():
                                 ("__blk_crypto_evict_key", "keyslot_evict", 2),
                                 ("blk_crypto_derive_sw_secret", "derive_raw_secret", 1)):
             compare(tool, kernel, site, qti, ["ufshcd_crypto_qti_" + fn] * count)
+    if args.iommu:
+        from iommu_probe import verify_calls
+        verify_calls(tool.parent, kernel, lambda mod, fn: callback_word(device / mod / (mod + ".ko"), fn))
     print("Selected call-site type IDs only. Runtime dispatch and behavior are untested.")
 
 

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Reuse ARM_SMMU, ARM_SMMU_QCOM and the bypass policy from ACK's arm/Kconfig.
+
+config QTI_IOMMU_SUPPORT
+	tristate "Qualcomm IOMMU logger"
+	depends on IOMMU_API
+
+config QCOM_IOMMU_UTIL
+	tristate "Qualcomm page table and DMA helpers"
+	depends on IOMMU_API && QCOM_SCM
+
+config IOMMU_IO_PGTABLE_FAST
+	bool "Qualcomm fastmap"
+	depends on ARM64 && ARM64_4K_PAGES && IOMMU_DMA && QCOM_IOMMU_UTIL
+
+# Required by the stock lazy mapping interface. Heap objects are outside this group.
+config QCOM_DMABUF_HEAPS
+	tristate "Qualcomm DMA-BUF heap interfaces"
+	depends on DMABUF_HEAPS
+
+config QCOM_LAZY_MAPPING
+	tristate "Qualcomm deferred DMA unmap"
+	depends on QCOM_DMABUF_HEAPS && IOMMU_API
