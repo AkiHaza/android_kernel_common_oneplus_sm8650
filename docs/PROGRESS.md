@@ -39,3 +39,16 @@
 | 一加 12 启动 | 尚缺完整平台、板级模块和 CN01 只读证据。未生成可刷镜像，设备写入 0 次 |
 
 下一步检查 gh_rm_drv、WALT 和早期存储路径。保留共用 GKI 和增量缓存。仍需实机验证固件接口、回调类型、启动和日用功能。
+
+## 2027-01-01 · Gunyah 资源管理器、固件和 CPUSYS
+
+| 提交 | 本批改动和审阅重点 |
+|---|---|
+| [167812b5d](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/167812b5d6603db8fde2d1340ba047474f020f46) | 接入 SCM、TZMEM、QTEE、secure_buffer 和 MDT。核对固件配置、vmemmap 页寻址和厂商头文件范围 |
+| [a84787a29](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/a84787a297468c49f47541e65e30c01b17c11689) | 使用 ACK 的 RM 接口，平衡设备树引用，保留代理调度、IRQ 和内存通知 |
+| [464f2f30e](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/464f2f30ef0a9bd226325b61a4314c55c416c46c) | 适配一加 CPUSYS 共享内存。重点检查标签、对端、HW fence 通知顺序及失败回滚 |
+| [16f742b0e](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/16f742b0e7ccaa7e12bf39988c08378ec86ea345) | 逐个检查 ELF、版本、CRC、导出提供者和模块间依赖。8 个单元测试通过 |
+
+[构建记录和需真机验证的项目](sm8650/gunyah.md)涵盖本轮两次增量。首轮 gh_irq_lend 在沙箱里缺少相对引用头文件，修正该目标后 12.904 秒通过。没有重编 GKI。14 个未签名模块的 651 条导入全部匹配，含 89 条跨模块导入。另用隔离的 depmod 检查，无诊断。9 个名称在 EX01 的 144 个早期模块中。其余 5 个属于后续加载项。
+
+gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他驱动再评估设备 KMI 需求。WALT 依赖 SMEM、socinfo，原厂另有 sched-penalty 和 Oplus 条件对象。下一步先确认这些依赖以及 UFS、时钟和引脚控制的缺口。国行实装、固件能力、可信加载、开机及日用功能均未验证。没有制作可刷镜像，未使用子代理，未操作手机。
