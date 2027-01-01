@@ -72,3 +72,10 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 | [2d6e9b7eb](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/2d6e9b7ebf0b11beade97710358179c78ba5ac85) | 增加 24 模块检查、原厂 UFS 对照和实际二进制间的 kCFI 类型检查 |
 
 [本批说明](sm8650/early-phy-sched.md)含复现命令。一次增量通过，累计一次内核全编、五次模块增量。995 条导入 CRC 和 11 处选定的 kCFI 类型匹配。14 个单元测试通过，隔离 depmod 无诊断。24 个模块均未签名。EX01 同名早期模块 18/144。WALT 和 msm_performance 两个软依赖、UFS 主机及国行实装仍待核实。下一步先核 WALT 的动态任务空间和一加调度扩展。未操作手机、未制作可刷镜像、未使用子代理。
+
+## 2027-01-01 · WALT 与 Frame Boost 静态预检
+
+- [cd436fdc4](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/cd436fdc4d8aae1036237e7098f06d5fadd2d7e5) 加入 WALT 和一加 oem_fair、benchmark 预检。候选任务扩展为 464 字节，默认额外分配为零，必须核对启动时的实际分配。
+- [e17b0ef36](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/e17b0ef3672f82cf0278dc1e74d23aadacf6d6aa) 补入 6 个一加 Frame Boost 对象，跟踪到 Sched Assist 和 EAS 的提供方。
+
+[预检记录](sm8650/walt-probe.md)包含 32 个源文件的 LLVM 位码结果、依赖和剩余适配。Sched Assist 的计时钩子及 EAS 的容量共享仍阻塞。两组候选未链接、未计入 24 个模块。没有新增 Kleaf 构建，未使用子代理，未操作设备。下一步先核对可写 ticks、EEVDF 和有效容量，再安排联合增量。
