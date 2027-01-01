@@ -14,3 +14,7 @@ config QTEE_SHM_BRIDGE
 config QCOM_SECURE_BUFFER
 	tristate "Helper functions for secure buffers through TZ"
 	depends on QCOM_SCM
+
+config GH_CPUSYS_VM_MEM_ACCESS
+	tristate "Qualcomm CPUSYS VM shared memory access"
+	depends on GH_RM_DRV && QCOM_SCM

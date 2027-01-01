@@ -54,6 +54,7 @@ def install(root):
     prepare(soc, rev, url, sparse, False)
     for name in ("BUILD.bazel", "pineapple_defconfig", "Kconfig.pineapple"):
         link(dst / name, HERE / "ddk" / name, True)
+    link(dst / "cpusys", HERE / "ddk/cpusys", True)
     for name, path in {
         "arm64": "arch/arm64/gunyah",
         "firmware": "drivers/firmware/qcom",

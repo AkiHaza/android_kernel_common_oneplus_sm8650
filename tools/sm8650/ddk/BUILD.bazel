@@ -250,10 +250,22 @@ ddk_module(
     out = "gh_panic_notifier.ko",
 )
 
+ddk_module(
+    name = "gh_cpusys_vm_mem_access",
+    kernel_build = _GKI,
+    config = ":pineapple_config",
+    srcs = ["cpusys/gh_cpusys_vm_mem_access.c"],
+    hdrs = ["cpusys/include/linux/gh_cpusys_vm_mem_access.h"],
+    includes = ["cpusys/include"],
+    deps = [":gunyah_headers", ":gh_rm_drv", ":qcom-scm"],
+    out = "gh_cpusys_vm_mem_access.ko",
+)
+
 filegroup(
     name = "pineapple_gunyah",
     srcs = [
         ":pineapple_gunyah_base",
+        ":gh_cpusys_vm_mem_access",
         ":qcom-scm",
         ":secure_buffer",
         ":mdt_loader",
