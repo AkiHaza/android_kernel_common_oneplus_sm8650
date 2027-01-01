@@ -45,3 +45,7 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [一加 12 SMMU 和 fastmap](../../docs/sm8650/iommu.md)以已有的存储配置为输入。用 `iommu_probe.py --cases` 做设备树、位码和主机测试，`iommu_ddk.py` 准备四个新目标。合并目标 `pineapple_iommu` 包含 44 个模块。用 `verify_gunyah.py --iommu` 和 `check_callbacks.py --iommu` 检查实际产物。
 
 [诊断、RPMh、互连和时钟](../../docs/sm8650/fabric.md)用 `fabric_ddk.py` 准备 18 个目标。合并目标 `pineapple_fabric` 包含 62 个模块。使用 `verify_gunyah.py --fabric` 和 `check_callbacks.py --fabric` 复查实际产物。`ufs_link_probe.py --require-kmi` 只接受已构建的提供方，当前预期缺三个符号。`kmi_review.py` 在临时目录验证清单配对，不修改正式 ABI。
+
+[隔离核心 ABI](../../docs/sm8650/core-abi.md)以固定的 GKI 缓存和 62 个 DDK 产物为输入。运行一次 `core_abi.py --modules` 即可重放 20 个对象、生成首次链接 ELF、对比两份 STG 并检查六个候选模块。原 10113 项必须完全相同，扩展结果必须逐项匹配 [10 个新增接口](core-abi.expected)。扩展比较仍返回差异，正式 ABI 待审。
+
+[国行 PJD110 固件核对](../../docs/sm8650/pjd110.md)使用 `pjd110_inventory.py`，需要已解包的 CN01 目录、匹配的候选报告和本地 lz4。检查九个输入哈希、四份加载清单、原厂导入和导出、软硬依赖、F2FS 加密要求、24 个 DT 合并结果和 6.18 同名模块。只读固件，产出统计与对照清单，无需运行刷机软件。

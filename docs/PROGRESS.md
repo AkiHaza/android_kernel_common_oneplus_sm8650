@@ -1,6 +1,6 @@
 # OnePlus 12 SM8650 移植进度
 
-目标为 PJD110 / ColorOS 16.0.10.501(CN01) / 4 KiB ACK 6.18。[移植计划](SM8650-ACK-6.18.md) · [源码和接口证据](sm8650/sources.md) · [镜像差异说明](sm8650/firmware.md)
+目标为 PJD110 / ColorOS 16.0.10.501(CN01) / 4 KiB ACK 6.18。[移植计划](SM8650-ACK-6.18.md) · [源码和接口证据](sm8650/sources.md) · [国行实装证据](sm8650/pjd110.md) · [核心 ABI 与候选](sm8650/core-abi.md) · [EX01 对照](sm8650/firmware.md)
 
 ## 2027-01-01 · 第一批调研
 
@@ -152,3 +152,18 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 [完整结果与复现](sm8650/fabric.md)记录 build10 一次增量通过，累计一次 GKI 全编、九次模块增量请求。62 个未签名模块、2,501 条导入 CRC、273 条跨模块引用、641 个导出、52 处实际 kCFI 间接调用和 58 个单元测试通过。隔离 depmod 无诊断。原 44 个模块与内核三份产物不变。正式路径重新分析执行 0 个动作。归档的 167 个文件和相邻的两个内核二进制均校验通过。
 
 仍在 M1。仅使用已构建提供方时，UFS 主控的 288/291 条导入能解析。sched_set_boost 等待完整 WALT，另外两项是 UFS 核心接口。已检查范围有 8 个直接内核导出缺口，Kleaf 清单复核还需两个配对迭代器。临时清单验证不代表 ABI 已通过。未更改 ACK、正式 KMI 或启动参数，未操作设备或使用子代理。下一步汇总核心补丁与预期 ABI 差异，核查 WALT 任务空间和剩余早期依赖后再安排内核构建。
+
+## 2027-01-01 · PJD110 国行实装、核心 ABI 与六个隔离候选
+
+[d5bdb9ef2](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/d5bdb9ef248d646d79214498af9f0a8da30de2e0) 增加[隔离核心验证](sm8650/core-abi.md)。重放 20 个对象，复用 3002 个缓存对象和 112 个 GKI 模块。876 条既有裁剪前 CRC 不变。原 10113 项 STG 与 ACK 逐字节一致，扩展后严格比较返回 4，增加 7 个函数和 3 个变量，正式 ABI 仍待评审。waffle 候选按实测布局默认预留 464 字节，显式早期参数仍可覆盖。
+
+[29b2eaa0f](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/29b2eaa0fbc847f92f3d4cae1aa0f8fb91137e94) 增加[国行复核](sm8650/pjd110.md)。在解包目录核对 9 个镜像。国行 636 个名称、存放位置、4 份清单序号、早期硬依赖与 270 项符号用户统计均与 EX01 对应，内核 release 不同。24 个匹配的设备树组合通过离线 UFS 核对。原厂 F2FS 和元数据加密要求保留 wrappedkey_v0。
+
+| 核查项 | 本批结果 |
+|---|---|
+| [早期清单](sm8650/pjd110-early.tsv) | 143 项加 1 个 DFR 依赖。54 个 DDK 和 6 个隔离候选同名，84 项待核对。6.18 这部分还需要 icc-clk。软依赖新增 msm_performance，qcom_tlmm_vm_irqchip 待查。 |
+| 实际候选 | sched-walt、一加 SA、EAS、Frame Boost、ufs_qcom、gunyah_qcom 均已生成未签名 Kbuild 模块。另一批 62 个 DDK 保持不变。 |
+| 联合离线检查 | 68 个模块共 3430 条导入 CRC、323 条跨模块引用、838 项导出。1094 个不同内核引用和模块导出通过受保护符号检查。隔离 depmod 无诊断。既有 52 处及候选 18 处 kCFI 调用分别通过，71 个单元测试与调度、UFS 主机模拟通过。 |
+| 归档 | 候选目录 37 个文件通过 SHA-256。原 167 个文件、相邻 Image 和 vmlinux 通过校验。未归档原厂二进制。 |
+
+**仍在 M1。** 本批无新增 Kleaf 请求，累计一次 GKI 全编、九次模块增量。分步验证后完成一次隔离入口复跑，未动原 ACK、正式 ABI、启动参数或手机，未使用子代理。下一步按国行清单核对未完成的板级供电、PDC、SCMI 和调度依赖，收敛正式设备目标与 ABI 方案。实际 DT 索引、可信加载、硬件加密与启动均待实机验证，没有可刷镜像。
