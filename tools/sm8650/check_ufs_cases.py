@@ -49,7 +49,12 @@ def check(args, tmp):
         "ufsf_prepare_command", "ufsf_transfer_rsp_status", "ufsf_update_sdev",
         "ufsf_register_hooks", "ufsf_unregister_hooks"))
     (tmp / "hooks.inc").write_text("\n".join(hook_parts))
-    for name in ("ufs_cases", "ufs_hook_cases"):
+    esi = (HERE / "ufs-esi.h").read_text()
+    functions = ("ufs_qcom_populate_available_cpus", "ufs_qcom_set_esi_affinity_hint",
+                 "ufs_qcom_cpu_online", "ufs_qcom_free_esi_irqs", "ufs_qcom_exit_esi",
+                 "ufs_qcom_config_esi")
+    (tmp / "esi.inc").write_text("\n".join(extract(esi, name) for name in functions))
+    for name in ("ufs_cases", "ufs_hook_cases", "ufs_esi_cases"):
         run_cases(name, tmp)
 
 
