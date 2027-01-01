@@ -14,6 +14,7 @@ from ufs_probe import CORE, HERE, HOST, check_inputs, prepare, require
 
 
 def check(args, tmp):
+    args.hooks = True
     prepare(tmp, args)
     vendor = tmp / HOST / "vendor"
     core = (tmp / CORE / "ufshcd.c").read_text()
@@ -33,9 +34,29 @@ def check(args, tmp):
                                                 "ufshid_release_runtime_pm", "ufshid_finish_trigger",
                                                 "ufshid_trigger_off", "ufshid_trigger_on"))
     (tmp / "functions.inc").write_text("\n".join(constants + funcs))
-    out = tmp / "cases"
+    feature = (vendor / "ufsfeature.c").read_text()
+    header = (vendor / "ufsfeature.h").read_text()
+    hook = (vendor / "ufs-feature-hooks.h").read_text()
+    hook_parts = ["#define READ_10 0x28"]
+    for name in ("UFS_UPIU_MAX_GENERAL_LUN", "READ10_DEBUG_LBA", "READ10_DEBUG_LUN",
+                 "OS_PAGE_SIZE", "IOCTL_DEV_CTX_MAX_SIZE"):
+        row = re.search(r"^#define\s+" + name + r"\s+.*$", header, re.M)
+        require(row, f"missing {name}")
+        hook_parts.append(row[0])
+    hook_parts.extend(extract(feature, name) for name in (
+        "ufsf_is_valid_lun", "ufsf_execute_dev_ctx_req", "ufsf_change_lun"))
+    hook_parts.extend(extract(hook, name) for name in (
+        "ufsf_prepare_command", "ufsf_transfer_rsp_status", "ufsf_update_sdev",
+        "ufsf_register_hooks", "ufsf_unregister_hooks"))
+    (tmp / "hooks.inc").write_text("\n".join(hook_parts))
+    for name in ("ufs_cases", "ufs_hook_cases"):
+        run_cases(name, tmp)
+
+
+def run_cases(name, tmp):
+    out = tmp / name
     subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Werror", "-fsanitize=undefined",
-                    "-fno-sanitize-recover=all", "-I", tmp, HERE / "ufs_cases.c", "-o", out],
+                    "-fno-sanitize-recover=all", "-I", tmp, HERE / (name + ".c"), "-o", out],
                    check=True)
     subprocess.run([out], check=True)
 
