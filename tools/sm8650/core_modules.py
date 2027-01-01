@@ -67,6 +67,14 @@ def write_kbuild(args, tmp, cache, files):
     files["gunyah_qcom"] = [tmp / "gunyah_qcom.c"]
     defs = [s for s in sched.compile_flags(sc, args, cache, device) if s.startswith("-DCONFIG_")]
     defs.extend(extra)
+    extras = set()
+    if getattr(args, "waffle_sched", False):
+        from waffle_sched import prepare
+        additions = prepare(sc, args, cpu, enabled)
+        extras = set(additions)
+        require(not extras.intersection(files), "overlapping CPU modules")
+        files.update(additions)
+        defs.extend(["-DCONFIG_ARM_QCOM_CPUFREQ_HW_MODULE=1", "-DCONFIG_UA_KERNEL_CPU_IOCTL_MODULE=1"])
     opts = [s for s in ufs.flags_for(args, host, cache, device,
                                     diagnostic_headers=pkg / "fabric/include") if s.startswith("-DCONFIG_")]
     before = [sc / "ack/include", host / "include", host / ufs.HOST, host / ufs.HOST / "vendor",
@@ -91,6 +99,8 @@ def write_kbuild(args, tmp, cache, files):
         if name in (sched.SA, sched.EAS, sched.FB):
             flags = flags + ["-I" + str(srcs[0].parent)]
         for obj in objects:
+            if name in extras:
+                flags = defs + ["-I" + str((tmp / obj).parent)]
             lines.append(f"CFLAGS_{obj} += " + " ".join(flags))
     (tmp / "Kbuild").write_text("\n".join(lines) + "\n")
 
@@ -146,6 +156,9 @@ def check_modules(args, tmp, report):
     from verify_gunyah import compare_imports, crc_table, normalize, register
 
     new = {"sched-walt", sched.SA, sched.FB, sched.EAS, "gunyah_qcom", "ufs_qcom"}
+    if getattr(args, "waffle_sched", False):
+        from waffle_sched import EXTRA
+        new.update(EXTRA)
     existing = ddk_names(getattr(args, "power", False))
     device = args.bin / "device/oneplus/sm8650"
     mods = tmp / "modules"
@@ -188,6 +201,9 @@ def check_modules(args, tmp, report):
         require(undefined == imports[key].keys() - {"module_layout"}, f"ELF imports differ: {name}")
         deps[key] = {normalize(n) for n in run("modinfo", "-F", "depends", ko).split(",") if n}
         shutil.copyfile(ko, dest / "extra" / ko.name)
+    if getattr(args, "waffle_sched", False):
+        from waffle_sched import check_edges
+        check_edges(imports)
     for name, refs in imports.items():
         compare_imports(name, refs, providers, deps[name])
     require(set(TopologicalSorter(deps).static_order()) == imports.keys(), "unexpected providers")
@@ -226,4 +242,7 @@ def candidates(args, out, cache, tools, elf, files, report):
     write_kbuild(args, tmp, cache, files)
     build(args, tmp, tools, headers, pahole)
     check_calls(tools, elf, tmp / "modules")
+    if getattr(args, "waffle_sched", False):
+        import waffle_sched
+        waffle_sched.check_calls(tools, elf, tmp / "modules")
     check_modules(args, tmp, report)

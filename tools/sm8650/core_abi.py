@@ -158,7 +158,10 @@ def main():
     parser.add_argument("--report", required=True, type=Path, help="new directory outside the source trees")
     parser.add_argument("--modules", action="store_true", help="also build and verify the six Kbuild candidates")
     parser.add_argument("--power", action="store_true", help="include waffle_power in the six-module check")
+    parser.add_argument("--waffle-sched", action="store_true", help="include the 12 additional PJD110 CPU modules")
     args = parser.parse_args()
+    if args.waffle_sched:
+        args.power = True
     if args.power:
         args.modules = True
     args.frame_boost = args.hooks = args.esi = True

@@ -1,0 +1,568 @@
+diff --git a/frame_boost/frame_boost.c b/frame_boost/frame_boost.c
+--- a/frame_boost/frame_boost.c
++++ b/frame_boost/frame_boost.c
+@@ -5,0 +6 @@
++#include <linux/waffle-uag.h>
+@@ -101,0 +103,9 @@
++static int fbg_init_error;
++module_param_named(init_error, fbg_init_error, int, 0444);
++
++int waffle_fbg_status(void)
++{
++	return fbg_init_error;
++}
++EXPORT_SYMBOL_GPL(waffle_fbg_status);
++
+@@ -106 +116,4 @@
+-	ret = fbg_sysctl_init();
++	ret = waffle_sa_status();
++	if (ret)
++		return ret;
++	ret = frame_info_init();
+@@ -110,4 +123,9 @@
+-	ret = frame_info_init();
+-	if (ret != 0)
+-		goto out;
+-
++	/* Prepare reversible resources before publishing permanent callbacks. */
++	fbg_dbg_init();
++	kp.post_handler = rb_simple_write_handler_post;
++	ret = register_kprobe(&kp);
++	if (ret)
++		return ret;
++	ret = fbg_sysctl_init();
++	if (ret)
++		goto undo_debug;
+@@ -115,2 +133,4 @@
+-	if (ret != 0)
+-		goto out;
++	if (ret) {
++		fbg_sysctl_exit();
++		goto undo_debug;
++	}
+@@ -119 +139,7 @@
+-	register_frame_group_vendor_hooks();
++	ret = register_frame_group_vendor_hooks();
++	if (ret) {
++		/* syscore and restricted callbacks can already reference this module. */
++		fbg_init_error = ret;
++		pr_err("incomplete frame boost init (%d), retaining registered callbacks\n", ret);
++		return 0;
++	}
+@@ -123,7 +148,0 @@
+-	kp.post_handler = rb_simple_write_handler_post;
+-	ret = register_kprobe(&kp);
+-	if (ret < 0) {
+-		pr_err("register_kprobe failed, returned %d\n", ret);
+-		goto out;
+-	}
+-	fbg_dbg_init();
+@@ -130,0 +150 @@
++	return 0;
+@@ -132 +152,2 @@
+-out:
++undo_debug:
++	unregister_kprobe(&kp);
+diff --git a/frame_boost/frame_boost.h b/frame_boost/frame_boost.h
+--- a/frame_boost/frame_boost.h
++++ b/frame_boost/frame_boost.h
+@@ -41,0 +42 @@
++void fbg_sysctl_exit(void);
+diff --git a/frame_boost/frame_group.c b/frame_boost/frame_group.c
+--- a/frame_boost/frame_group.c
++++ b/frame_boost/frame_group.c
+@@ -153 +153,2 @@
+-	BUG_ON(!cluster);
++	if (!cluster)
++		return NULL;
+@@ -163 +164 @@
+-static inline void add_cluster(const struct cpumask *cpus, struct list_head *head)
++static inline bool add_cluster(const struct cpumask *cpus, struct list_head *head)
+@@ -180,0 +182,2 @@
++	if (num_sched_clusters >= MAX_CLS_NUM)
++		return false;
+@@ -181,0 +185,2 @@
++	if (!cluster)
++		return false;
+@@ -184,2 +188,0 @@
+-	fb_cluster[num_sched_clusters] = cluster;
+-
+@@ -186,0 +190 @@
++	return true;
+@@ -194 +198,2 @@
+-	list_for_each_entry(cluster, head, list)
++	list_for_each_entry(cluster, head, list) {
++		fb_cluster[pos] = cluster;
+@@ -195,0 +201 @@
++	}
+@@ -217 +223,4 @@
+-		add_cluster(&cluster_cpus, &new_head);
++		if (!add_cluster(&cluster_cpus, &new_head)) {
++			cleanup_clusters(&new_head);
++			return false;
++		}
+@@ -3003,2 +3012,4 @@
+-void register_frame_group_vendor_hooks(void)
+-{
++int register_frame_group_vendor_hooks(void)
++{
++	int ret;
++
+@@ -3009,3 +3020,9 @@
+-	register_trace_android_vh_binder_restore_priority(fbg_binder_restore_priority_hook, NULL);
+-	register_trace_android_vh_binder_wait_for_work(fbg_binder_wait_for_work_hook, NULL);
+-	register_trace_android_vh_sync_txn_recvd(fbg_sync_txn_recvd_hook, NULL);
++	ret = register_trace_android_vh_binder_restore_priority(fbg_binder_restore_priority_hook, NULL);
++	if (ret)
++		return ret;
++	ret = register_trace_android_vh_binder_wait_for_work(fbg_binder_wait_for_work_hook, NULL);
++	if (ret)
++		return ret;
++	ret = register_trace_android_vh_sync_txn_recvd(fbg_sync_txn_recvd_hook, NULL);
++	if (ret)
++		return ret;
+@@ -3014 +3031,3 @@
+-	register_trace_task_rename(task_rename_hook, NULL);
++	ret = register_trace_task_rename(task_rename_hook, NULL);
++	if (ret)
++		return ret;
+@@ -3017 +3036,3 @@
+-	register_trace_sched_stat_runtime(fbg_update_task_util_hook, NULL);
++	ret = register_trace_sched_stat_runtime(fbg_update_task_util_hook, NULL);
++	if (ret)
++		return ret;
+@@ -3020,5 +3041,13 @@
+-	register_trace_android_rvh_flush_task(fbg_flush_task_hook, NULL);
+-	register_trace_android_rvh_sched_fork(fbg_sched_fork_hook, NULL);
+-
+-	register_trace_android_rvh_try_to_wake_up(fbg_try_to_wake_up, NULL);
+-	register_trace_android_rvh_new_task_stats(fbg_new_task_stats, NULL);
++	ret = register_trace_android_rvh_flush_task(fbg_flush_task_hook, NULL);
++	if (ret)
++		return ret;
++	ret = register_trace_android_rvh_sched_fork(fbg_sched_fork_hook, NULL);
++	if (ret)
++		return ret;
++
++	ret = register_trace_android_rvh_try_to_wake_up(fbg_try_to_wake_up, NULL);
++	if (ret)
++		return ret;
++	ret = register_trace_android_rvh_new_task_stats(fbg_new_task_stats, NULL);
++	if (ret)
++		return ret;
+@@ -3027 +3056,3 @@
+-	register_trace_sched_switch(fbg_update_freq_hook, NULL);
++	ret = register_trace_sched_switch(fbg_update_freq_hook, NULL);
++	if (ret)
++		return ret;
+@@ -3030 +3061,4 @@
+-	register_trace_suspend_resume(fbg_update_suspend_resume, NULL);
++	ret = register_trace_suspend_resume(fbg_update_suspend_resume, NULL);
++	if (ret)
++		return ret;
++	return 0;
+@@ -3162 +3196 @@
+-
++	return 0;
+@@ -3163,0 +3198,4 @@
++	for (i = 1; i < MAX_NUM_FBG_ID; i++) {
++		kfree(frame_boost_groups[i]);
++		frame_boost_groups[i] = NULL;
++	}
+diff --git a/frame_boost/frame_group.h b/frame_boost/frame_group.h
+--- a/frame_boost/frame_group.h
++++ b/frame_boost/frame_group.h
+@@ -160 +160 @@
+-void register_frame_group_vendor_hooks(void);
++int register_frame_group_vendor_hooks(void);
+diff --git a/frame_boost/frame_sysctl.c b/frame_boost/frame_sysctl.c
+--- a/frame_boost/frame_sysctl.c
++++ b/frame_boost/frame_sysctl.c
+@@ -107,0 +108,8 @@
++static struct ctl_table_header *fbg_header;
++
++void fbg_sysctl_exit(void)
++{
++	unregister_sysctl_table(fbg_header);
++	hrtimer_cancel(&ibtimer);
++}
++
+@@ -119 +127,2 @@
+-	if (!register_sysctl("fbg", frame_boost_table))
++	fbg_header = register_sysctl("fbg", frame_boost_table);
++	if (!fbg_header)
+diff --git a/kernel/sched/walt/cpufreq_walt.c b/kernel/sched/walt/cpufreq_walt.c
+--- a/kernel/sched/walt/cpufreq_walt.c
++++ b/kernel/sched/walt/cpufreq_walt.c
+@@ -16,0 +17 @@
++#include <linux/cpufreq_health.h>
+@@ -20,0 +22 @@
++EXPORT_PER_CPU_SYMBOL_GPL(waltgov_cb_data);
+@@ -539,0 +542,2 @@
++	cpufreq_health_get_newtask_state(wg_policy->policy,
++			is_hiload && nl >= mult_frac(cpu_util, NL_RATIO, 100));
+diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
+--- a/kernel/sched/walt/walt.c
++++ b/kernel/sched/walt/walt.c
+@@ -32,0 +33,6 @@
++#include <linux/task_overload.h>
++#include <linux/waffle-uag.h>
++#include <linux/cpufreq_health.h>
++#include <linux/cpufreq_bouncing.h>
++#include <linux/qcom-cpufreq-hw.h>
++#include <kernel/oplus_cpu/sched/eas_opt/oplus_iowait.h>
+@@ -67,0 +74 @@
++EXPORT_PER_CPU_SYMBOL_GPL(walt_rq);
+@@ -89,0 +97 @@
++EXPORT_SYMBOL_GPL(sched_ravg_window);
+@@ -125,0 +134 @@
++EXPORT_SYMBOL_GPL(walt_sched_clock);
+@@ -799,0 +809 @@
++		cpufreq_health_get_edtask_state(cpu, walt_load->ed_active);
+@@ -1914 +1924 @@
+-static bool do_pl_notif(struct rq *rq)
++static bool do_pl_notif(struct rq *rq, bool iowait)
+@@ -1924,0 +1935,2 @@
++	if (iowait)
++		return true;
+@@ -3337,0 +3350 @@
++	walt_update_cluster_id(min_possible_cluster_id, max_possible_cluster_id);
+@@ -3536,0 +3550,5 @@
++static u64 walt_epss_cycles(int cpu, u64 wallclock)
++{
++	return qcom_cpufreq_get_cpu_cycle_counter(cpu);
++}
++
+@@ -3545,0 +3564,6 @@
++		if (!np) {
++			/* PJD110 exposes the counter in the CPUFreq EPSS resources. */
++			walt_get_cycle_counts_cb = walt_epss_cycles;
++			use_cycle_counter = true;
++			return;
++		}
+@@ -3546,0 +3571 @@
++		of_node_put(np);
+@@ -4557,0 +4583,20 @@
++/* Never use a userspace frequency hint to replace the LMH hardware signal. */
++static DEFINE_PER_CPU(unsigned long, uag_pressure);
++
++void walt_uag_soft_limit(struct cpufreq_policy *policy, unsigned int freq)
++{
++	unsigned int max_freq = policy->cpuinfo.max_freq;
++	int cpu;
++
++	for_each_cpu(cpu, policy->related_cpus) {
++		unsigned long cap = arch_scale_cpu_capacity(cpu);
++		unsigned long pressure = 0;
++
++		if (max_freq && freq < max_freq)
++			pressure = cap - mult_frac(cap, freq, max_freq);
++		WRITE_ONCE(per_cpu(uag_pressure, cpu), pressure);
++		update_cpu_capacity_helper(cpu);
++	}
++}
++EXPORT_SYMBOL_GPL(walt_uag_soft_limit);
++
+@@ -4575,0 +4621 @@
++	thermal_pressure = max(thermal_pressure, READ_ONCE(per_cpu(uag_pressure, cpu)));
+@@ -4760,0 +4807,27 @@
++bool walt_uag_ready(void)
++{
++	return !smp_load_acquire(&walt_disabled);
++}
++EXPORT_SYMBOL_GPL(walt_uag_ready);
++
++/* UAG follows the same three frequency ceilings as the QCOM governor. */
++unsigned int walt_uag_limit(int cpu, unsigned int freq)
++{
++	struct walt_sched_cluster *cluster;
++	int id;
++
++	if (unlikely(!walt_uag_ready()))
++		return freq;
++	cluster = cpu_cluster(cpu);
++	if (unlikely(!cluster))
++		return freq;
++	id = cluster->id;
++	if (WARN_ON_ONCE(id < 0 || id >= MAX_CLUSTERS))
++		return freq;
++	freq = min(freq, READ_ONCE(freq_cap[SMART_FREQ][id]));
++	freq = min(freq, READ_ONCE(freq_cap[HIGH_PERF_CAP][id]));
++	return min(freq, READ_ONCE(freq_cap[PARTIAL_HALT_CAP][id]));
++}
++EXPORT_SYMBOL_GPL(walt_uag_limit);
++EXPORT_SYMBOL_GPL(cpu_util_freq_walt);
++
+@@ -4782,0 +4856,2 @@
++
++EXPORT_SYMBOL_GPL(waltgov_run_callback);
+@@ -4822,0 +4898,7 @@
++	for_each_sched_cluster(cluster) {
++		struct cpufreq_policy *policy = cpufreq_cpu_get_raw(cluster_first_cpu(cluster));
++
++		if (policy)
++			cb_update(policy, walt_sched_clock());
++	}
++
+@@ -5150,0 +5233 @@
++	cpufreq_health_get_state(policy);
+@@ -5343,2 +5426,7 @@
+-	} else if ((flags & ENQUEUE_WAKEUP) && do_pl_notif(rq)) {
+-		waltgov_run_callback(rq, WALT_CPUFREQ_PL_BIT);
++	} else if ((flags & ENQUEUE_WAKEUP) &&
++		   do_pl_notif(rq, p->in_iowait && READ_ONCE(sysctl_oplus_iowait_boost_enabled))) {
++		unsigned int reason = WALT_CPUFREQ_PL_BIT;
++
++		if (p->in_iowait && READ_ONCE(sysctl_oplus_iowait_boost_enabled))
++			reason |= WALT_CPUFREQ_IOWAIT_BIT;
++		waltgov_run_callback(rq, reason);
+@@ -6154 +6242 @@
+-	walt_disabled = false;
++	smp_store_release(&walt_disabled, false);
+@@ -6268,0 +6357,4 @@
++	ret = waffle_fbg_status();
++	if (ret)
++		return ret;
++
+diff --git a/kernel/sched/walt/walt.h b/kernel/sched/walt/walt.h
+--- a/kernel/sched/walt/walt.h
++++ b/kernel/sched/walt/walt.h
+@@ -617,0 +618 @@
++#define WALT_CPUFREQ_IOWAIT_BIT			BIT(12)
+@@ -715,0 +717,2 @@
++bool walt_uag_ready(void);
++unsigned int walt_uag_limit(int cpu, unsigned int freq);
+diff --git a/kernel/sched/walt/walt_cfs.c b/kernel/sched/walt/walt_cfs.c
+--- a/kernel/sched/walt/walt_cfs.c
++++ b/kernel/sched/walt/walt_cfs.c
+@@ -11,0 +12,6 @@
++#include <kernel/oplus_cpu/sched/sched_assist/sa_common.h>
++#include <kernel/oplus_cpu/sched/sched_assist/sa_fair.h>
++#include <kernel/oplus_cpu/sched/sched_assist/sa_group.h>
++
++static_assert(sizeof(struct walt_task_group) <= 2 * sizeof(u64));
++static_assert(OPLUS_SG_IDX > 2);
+@@ -24 +30 @@
+-	bool size_mismatch;
++	bool size_mismatch = false;
+@@ -1641,0 +1648,18 @@
++/* ACK will perform put_prev/set_next itself, including group transitions. */
++static bool waffle_can_pick(struct rq *rq, struct task_struct *p)
++{
++	struct sched_entity *se;
++
++	if (!p || task_rq(p) != rq || !task_on_rq_queued(p) || !walt_fair_task(p))
++		return false;
++	for (se = &p->se; se; se = se->parent) {
++		if (!se->on_rq || se->sched_delayed)
++			return false;
++#ifdef CONFIG_CFS_BANDWIDTH
++		if (se->cfs_rq->throttle_count)
++			return false;
++#endif
++	}
++	return true;
++}
++
+@@ -1664,0 +1689,16 @@
++	/* OnePlus UX and DDL have priority. Do not revive an empty fair queue. */
++	if (!*p)
++		goto out;
++	{
++		struct task_struct *candidate = *p;
++		struct sched_entity *se = &candidate->se;
++		bool repick = false;
++
++		android_rvh_replace_next_task_fair_handler(NULL, rq, &candidate, &se,
++							   &repick, false, prev);
++		if (repick && waffle_can_pick(rq, candidate)) {
++			*p = candidate;
++			goto out;
++		}
++	}
++
+@@ -1677,0 +1718,2 @@
++	if (!waffle_can_pick(rq, mvp))
++		goto out;
+diff --git a/kernel/sched/walt/walt_lb.c b/kernel/sched/walt/walt_lb.c
+--- a/kernel/sched/walt/walt_lb.c
++++ b/kernel/sched/walt/walt_lb.c
+@@ -9,0 +10 @@
++#include <linux/task_overload.h>
+@@ -727,0 +729 @@
++	test_task_overload(p);
+diff --git a/sched_assist/sa_common.c b/sched_assist/sa_common.c
+--- a/sched_assist/sa_common.c
++++ b/sched_assist/sa_common.c
+@@ -160,4 +160,57 @@
+-__attribute__((weak)) int schedtune_task_boost(struct task_struct *p)
+-{
+-        return 0;
+-}
++/* Slot 2 follows the WALT group and precedes the SA group pointer. */
++static s64 sa_boost_read(struct cgroup_subsys_state *css, struct cftype *cft)
++{
++	return (s64)READ_ONCE(css_tg(css)->android_vendor_data1[2]);
++}
++
++static int sa_boost_write(struct cgroup_subsys_state *css, struct cftype *cft, s64 boost)
++{
++	if (boost < -100 || boost > 100)
++		return -EINVAL;
++	WRITE_ONCE(css_tg(css)->android_vendor_data1[2], (u64)boost);
++	return 0;
++}
++
++#define SA_BOOST_FILE { .name = "schedtune.boost", .read_s64 = sa_boost_read, \
++			.write_s64 = sa_boost_write }
++static struct cftype sa_legacy_boost[] = { SA_BOOST_FILE, {} };
++static struct cftype sa_dfl_boost[] = { SA_BOOST_FILE, {} };
++
++int sa_boost_init(void)
++{
++	int ret = cgroup_add_legacy_cftypes(&cpu_cgrp_subsys, sa_legacy_boost);
++
++	if (ret)
++		return ret;
++	ret = cgroup_add_dfl_cftypes(&cpu_cgrp_subsys, sa_dfl_boost);
++	if (ret)
++		cgroup_rm_cftypes(sa_legacy_boost);
++	return ret;
++}
++
++int schedtune_task_boost(struct task_struct *p)
++{
++	int boost;
++
++	rcu_read_lock();
++	boost = sa_boost_read(task_css(p, cpu_cgrp_id), NULL);
++	rcu_read_unlock();
++	return boost;
++}
++
++unsigned long sa_boost_util(int cpu, unsigned long util)
++{
++	struct task_struct *p;
++	int boost;
++	long margin;
++
++	rcu_read_lock();
++	p = rcu_dereference(cpu_rq(cpu)->curr);
++	boost = schedtune_task_boost(p);
++	rcu_read_unlock();
++
++	util = min_t(unsigned long, util, SCHED_CAPACITY_SCALE);
++	margin = boost >= 0 ? (long)(SCHED_CAPACITY_SCALE - util) : (long)util;
++	return util + margin * boost / 100;
++}
++EXPORT_SYMBOL_GPL(sa_boost_util);
+@@ -1845,0 +1899,9 @@
++/* Both accounting hooks execute in order on the same CPU. */
++static DEFINE_PER_CPU(int, sa_account_ticks) = 1;
++
++int sa_current_account_ticks(void)
++{
++	return this_cpu_read(sa_account_ticks);
++}
++EXPORT_SYMBOL_GPL(sa_current_account_ticks);
++
+@@ -1848,2 +1910,4 @@
+-	if (unlikely(global_debug_enabled & DEBUG_DYNAMIC_HZ))
+-		return;
++	if (unlikely(global_debug_enabled & DEBUG_DYNAMIC_HZ)) {
++		this_cpu_write(sa_account_ticks, *ticks);
++		return;
++	}
+@@ -1859,0 +1924 @@
++	this_cpu_write(sa_account_ticks, *ticks);
+diff --git a/sched_assist/sa_common.h b/sched_assist/sa_common.h
+--- a/sched_assist/sa_common.h
++++ b/sched_assist/sa_common.h
+@@ -725,0 +726,3 @@
++int sa_boost_init(void);
++unsigned long sa_boost_util(int cpu, unsigned long util);
++int sa_current_account_ticks(void);
+diff --git a/sched_assist/sa_fair.c b/sched_assist/sa_fair.c
+--- a/sched_assist/sa_fair.c
++++ b/sched_assist/sa_fair.c
+@@ -784 +784 @@
+-			continue;
++			break;
+diff --git a/sched_assist/sa_oemdata.c b/sched_assist/sa_oemdata.c
+--- a/sched_assist/sa_oemdata.c
++++ b/sched_assist/sa_oemdata.c
+@@ -109,5 +109,11 @@
+-	int ret = 0;
+-
+-	REGISTER_TRACE_VH(android_vh_dup_task_struct, android_vh_dup_task_struct_handler);
+-	REGISTER_TRACE_VH(android_vh_free_task, android_vh_free_task_handler);
+-
++	int ret;
++
++	/* No task storage is published until the release callback is installed. */
++	ret = register_trace_android_vh_free_task(android_vh_free_task_handler, NULL);
++	if (ret)
++		return ret;
++	ret = register_trace_android_vh_dup_task_struct(android_vh_dup_task_struct_handler, NULL);
++	if (ret) {
++		unregister_trace_android_vh_free_task(android_vh_free_task_handler, NULL);
++		tracepoint_synchronize_unregister();
++	}
+@@ -296,0 +303,2 @@
++	int ret;
++
+@@ -299 +307 @@
+-			SLAB_PANIC | SLAB_ACCOUNT, NULL);
++			SLAB_ACCOUNT, NULL);
+@@ -303,0 +312,5 @@
++	ret = register_oemdata_hooks();
++	if (ret) {
++		kmem_cache_destroy(oplus_task_struct_cachep);
++		return ret;
++	}
+@@ -305,3 +317,0 @@
+-
+-	register_oemdata_hooks();
+-
+diff --git a/sched_assist/sched_assist.c b/sched_assist/sched_assist.c
+--- a/sched_assist/sched_assist.c
++++ b/sched_assist/sched_assist.c
+@@ -5,0 +6 @@
++#include <linux/waffle-uag.h>
+@@ -185,0 +187,10 @@
++/* A failed init must not free code already referenced by permanent hooks. */
++static int sa_init_error;
++module_param_named(init_error, sa_init_error, int, 0444);
++
++int waffle_sa_status(void)
++{
++	return sa_init_error;
++}
++EXPORT_SYMBOL_GPL(waffle_sa_status);
++
+@@ -191 +202 @@
+-	if (ret != 0)
++	if (ret)
+@@ -201,2 +212,6 @@
+-	if (ret != 0)
+-		return ret;
++	if (ret)
++		goto partial;
++
++	ret = sa_boost_init();
++	if (ret)
++		goto partial;
+@@ -205,2 +220,2 @@
+-	if (ret != 0)
+-		return ret;
++	if (ret)
++		goto partial;
+@@ -209 +224 @@
+-		return ret;
++		goto partial;
+@@ -216,0 +232,5 @@
++
++partial:
++	sa_init_error = ret;
++	pr_err("incomplete sched assist init (%d), retaining registered callbacks\n", ret);
++	return 0;

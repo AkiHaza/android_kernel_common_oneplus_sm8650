@@ -100,7 +100,7 @@ def power(tree):
     nodes = {path: n for path, n in tree.items() if enabled(path)}
     counts = Counter(s for n in nodes.values() for s in n.get("compatible", b"").split(b"\0"))
     expected = {
-        b"qcom,pdc": 1, b"qcom,spmi-pmic-arb": 1, b"qcom,cpucp": 1, b"arm,scmi": 1,
+        b"qcom,pdc": 1, b"qcom,spmi-pmic-arb": 1, b"qcom,scmi_plh": 0, b"qcom,cpucp": 1, b"arm,scmi": 1,
         b"qcom,rpmh-vrm-regulator": 61, b"qcom,rpmh-arc-regulator": 11, b"qcom,stub-regulator": 0,
         b"qcom,spmi-pmic": 23, b"qcom,i2c-pmic": 3, b"qcom,spmi-sdam": 14,
         b"qcom,pmk8350-rtc": 1, b"qcom,qpnp-power-on": 1, b"qcom,pmic-pon-log": 1,
@@ -148,6 +148,32 @@ def power(tree):
                 f"review {hw} fast path")
 
 
+def cpu_domains(tree):
+    node = tree["/soc/qcom,cpufreq-hw"]
+    require(node["compatible"] == b"qcom,cpufreq-epss\0" and
+            node.get("status", b"okay\0") in (b"ok\0", b"okay\0") and
+            cells(node["#freq-domain-cells"]) == (1,) and
+            cells(node["reg"]) == tuple(v for i in range(4) for v in (0x17d91000 + 4096 * i, 4096)),
+            "review PJD110 EPSS resources")
+    require("/soc/walt" not in tree and not any(k.startswith("/soc/walt/") for k in tree),
+            "review the WALT cycle counter provider")
+    require(sum("qcom,freq-domain" in v for v in tree.values()) == 8, "expected eight frequency consumers")
+    # CPU topology IDs, sorted scheduler clusters and EPSS window indices are distinct.
+    seen = set()
+    for cluster, (first, size, index, capacity) in enumerate((
+        (0, 2, 0, 1024), (2, 3, 3, 1792), (5, 2, 1, 1792), (7, 1, 2, 1894),
+    )):
+        for core in range(size):
+            cpu = first + core
+            entry = tree[f"/cpus/cpu@{cpu << 8:x}"]
+            link = tree[f"/cpus/cpu-map/cluster{cluster}/core{core}"]
+            require(link["cpu"] == entry["phandle"] and link["cpu"] not in seen and
+                    cells(entry["reg"]) == (0, cpu << 8) and
+                    cells(entry["qcom,freq-domain"]) == (*cells(node["phandle"]), index) and
+                    cells(entry["capacity-dmips-mhz"]) == (capacity,), f"review CPU {cpu} topology")
+            seen.add(link["cpu"])
+
+
 def review(trees, table, tmp, tools, report):
     bases, combinations = {}, Counter()
     while trees:
@@ -183,6 +209,7 @@ def review(trees, table, tmp, tools, report):
             tree = props(merged.read_bytes(), complete=True)
             storage(tree)
             power(tree)
+            cpu_domains(tree)
             merged.unlink()
             combinations[(project, hw, *pair)] += 1
             rows.append(f"{i}\t{project}\t{','.join(map(str, hw))}\t{pair[0]}\t{pair[1]}\t{base.stem[5:]}")
@@ -192,3 +219,4 @@ def review(trees, table, tmp, tools, report):
     (report / "pjd110-dt.tsv").write_text("\n".join(rows) + "\n")
     print("8 base DTBs, 12 overlays, 24 matching merges. UFS/PHY, ICE windows, fastmap and MSI checked.")
     print("PDC, CPUCP, SCMI, QMP, SPMI, RTC, PON, RPMh and DCVS topology checked.")
+    print("PJD110 CPU map, four EPSS windows, capacity and cycle-counter routing checked.")

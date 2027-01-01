@@ -1,0 +1,552 @@
+diff --git a/kernel/oplus_cpu/cpufreq_bouncing/cpufreq_bouncing.c b/kernel/oplus_cpu/cpufreq_bouncing/cpufreq_bouncing.c
+--- a/kernel/oplus_cpu/cpufreq_bouncing/cpufreq_bouncing.c
++++ b/kernel/oplus_cpu/cpufreq_bouncing/cpufreq_bouncing.c
+@@ -304 +304 @@
+-		bool enable;
++		int enable;
+@@ -331 +331 @@
+-	if (v.clus < 0 || v.clus >= cb_pol_idx)
++	if (v.clus < 0 || v.clus >= cb_pol_idx || (v.enable != 0 && v.enable != 1))
+@@ -684 +684 @@
+-	if(cb_idx >= NR_CLUS_MAX) {
++	if (cb_idx < 0 || cb_idx >= NR_CLUS_MAX) {
+@@ -696,2 +696,5 @@
+-	cpufreq_for_each_valid_entry_idx(pos, table, idx) {
+-		++freq_levels;
++	idx = 0;
++	cpufreq_for_each_valid_entry(pos, table) {
++		if (freq_levels >= ARRAY_SIZE(cb->freqs))
++			return -EOVERFLOW;
++		idx = freq_levels++;
+@@ -711,0 +715,2 @@
++	if (!freq_levels)
++		return -EINVAL;
+@@ -834 +839 @@
+-	if(cb_idx >= NR_CLUS_MAX) {
++	if (cb_idx < 0 || cb_idx >= NR_CLUS_MAX) {
+@@ -839 +844,2 @@
+-	cb_parse_cpufreq(policy);
++	if (cb_parse_cpufreq(policy))
++		return;
+@@ -859 +865 @@
+-	if ((cb_idx == NR_CLUS_MAX-1) && (cb_switch == NR_CLUS_MAX)) {
++	if (cb_switch == NR_CLUS_MAX && !cb_task) {
+diff --git a/kernel/oplus_cpu/cpufreq_health/cpufreq_health.c b/kernel/oplus_cpu/cpufreq_health/cpufreq_health.c
+--- a/kernel/oplus_cpu/cpufreq_health/cpufreq_health.c
++++ b/kernel/oplus_cpu/cpufreq_health/cpufreq_health.c
+@@ -222 +222 @@
+-	if (unlikely(cluster_id >= MAX_CLUSTERS))
++	if (unlikely(cluster_id < 0 || cluster_id >= MAX_CLUSTERS))
+@@ -283 +283 @@
+-	if (unlikely(cluster_id >= MAX_CLUSTERS))
++	if (unlikely(cluster_id < 0 || cluster_id >= MAX_CLUSTERS))
+@@ -321,0 +322,2 @@
++	if (cluster_id < 0 || cluster_id >= MAX_CLUSTERS)
++		return -EINVAL;
+@@ -379 +381 @@
+-	if (unlikely(cluster_id >= MAX_CLUSTERS))
++	if (unlikely(cluster_id < 0 || cluster_id >= MAX_CLUSTERS))
+@@ -431 +433 @@
+-void update_och_data(void)
++static void update_och_data(void)
+@@ -491 +493 @@
+-	if (unlikely(cluster_id >= MAX_CLUSTERS)) {
++	if (unlikely(cluster_id < 0 || cluster_id >= MAX_CLUSTERS)) {
+@@ -507 +509,5 @@
+-	cpufreq_for_each_valid_entry_idx(pos, policy->freq_table, idx);
++	idx = 0;
++	cpufreq_for_each_valid_entry(pos, policy->freq_table)
++		idx++;
++	if (!idx)
++		return -EINVAL;
+@@ -524,0 +531 @@
++		kfree(och->table);
+@@ -533,5 +540,3 @@
+-	cpufreq_for_each_valid_entry_idx(pos, policy->freq_table, idx) {
+-		if (idx > och->len)
+-			break;
+-		och->table[idx].frequency = pos->frequency;
+-	}
++	idx = 0;
++	cpufreq_for_each_valid_entry(pos, policy->freq_table)
++		och->table[idx++].frequency = pos->frequency;
+@@ -606 +611 @@
+-int __init oplus_cpufreq_health_init(void)
++static int __init oplus_cpufreq_health_init(void)
+diff --git a/kernel/oplus_cpu/oplus_overload/task_overload.c b/kernel/oplus_cpu/oplus_overload/task_overload.c
+--- a/kernel/oplus_cpu/oplus_overload/task_overload.c
++++ b/kernel/oplus_cpu/oplus_overload/task_overload.c
+@@ -131 +131 @@
+-	return capacity_orig_of(cpu);
++	return arch_scale_cpu_capacity(cpu);
+@@ -140,3 +140,3 @@
+-	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;
+-
+-	return wts->demand_scaled;
++	struct walt_task_struct *wts = android_task_vendor_data(p);
++
++	return READ_ONCE(wts->demand_scaled);
+@@ -157 +157 @@
+-		util = max(util, READ_ONCE(cfs_rq->avg.util_est.enqueued));
++		util = max(util, READ_ONCE(cfs_rq->avg.util_est));
+@@ -162,6 +162 @@
+-unsigned int uclamp_bucket_id(unsigned int clamp_value)
+-{
+-	return min_t(unsigned int, clamp_value / UCLAMP_BUCKET_DELTA, UCLAMP_BUCKETS - 1);
+-}
+-
+-void set_uclamp_max(struct task_struct *task)
++static void set_uclamp_max(struct task_struct *task)
+@@ -177 +172 @@
+-void resume_uclamp_max(struct task_struct *task)
++static void resume_uclamp_max(struct task_struct *task)
+@@ -183 +178 @@
+-int get_task_cgroup_id(struct task_struct *task)
++static __maybe_unused int get_task_cgroup_id(struct task_struct *task)
+@@ -189 +184 @@
+-void tol_init_cpus(void)
++static void tol_init_cpus(void)
+@@ -205,0 +201,2 @@
++	golden_cpu = 0;
++	golden_cpu_first = 0;
+@@ -515,0 +513 @@
++MODULE_DESCRIPTION("Oplus task overload tracking");
+diff --git a/kernel/oplus_cpu/sched/qos_sched/qos_sched.c b/kernel/oplus_cpu/sched/qos_sched/qos_sched.c
+--- a/kernel/oplus_cpu/sched/qos_sched/qos_sched.c
++++ b/kernel/oplus_cpu/sched/qos_sched/qos_sched.c
+@@ -426 +426 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		strscpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
+@@ -735 +735 @@
+-void qs_task_inherit_qos_level(struct task_struct *p)
++static void qs_task_inherit_qos_level(struct task_struct *p)
+diff --git a/kernel/oplus_cpu/sched/qos_sched/qos_sched_lut.c b/kernel/oplus_cpu/sched/qos_sched/qos_sched_lut.c
+--- a/kernel/oplus_cpu/sched/qos_sched/qos_sched_lut.c
++++ b/kernel/oplus_cpu/sched/qos_sched/qos_sched_lut.c
+@@ -32 +32 @@
+-u64 qos_sched_get_latecny_by_qos_level(u64 qos_level, s32 type)
++static __maybe_unused u64 qos_sched_get_latecny_by_qos_level(u64 qos_level, s32 type)
+diff --git a/kernel/oplus_cpu/sched/sched_info/oplus_sched_info.c b/kernel/oplus_cpu/sched/sched_info/oplus_sched_info.c
+--- a/kernel/oplus_cpu/sched/sched_info/oplus_sched_info.c
++++ b/kernel/oplus_cpu/sched/sched_info/oplus_sched_info.c
+@@ -32 +32 @@
+-void android_vh_irqtime_account_process_tick_handler(
++static void android_vh_irqtime_account_process_tick_handler(
+@@ -46 +46 @@
+-void android_vh_cpufreq_fast_switch_handler(void *unused,
++static void android_vh_cpufreq_fast_switch_handler(void *unused,
+@@ -202 +202 @@
+-void __exit __maybe_unused jank_info_exit(void)
++static void __exit __maybe_unused jank_info_exit(void)
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_cpuload.c b/kernel/oplus_cpu/sched/sched_info/osi_cpuload.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_cpuload.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_cpuload.c
+@@ -31,3 +31,3 @@
+-	struct walt_rq *wrq = (struct walt_rq *) rq->android_vendor_data1;
+-
+-	return (delta * wrq->task_exec_scale) >> 10;
++	struct walt_rq *wrq = per_cpu_ptr(&walt_rq, cpu_of(rq));
++
++	return (delta * READ_ONCE(wrq->task_exec_scale)) >> 10;
+@@ -208 +208 @@
+-u64 get_kcpustat_increase(u32 cpu)
++static u64 get_kcpustat_increase(u32 cpu)
+@@ -234 +234 @@
+-u32 get_cpu_load32_scale(u32 win_cnt, struct cpumask *mask)
++static u32 get_cpu_load32_scale(u32 win_cnt, struct cpumask *mask)
+@@ -623,5 +623,5 @@
+-void jank_group_ratio_show(struct seq_file *m, u32 win_idx, u64 now)
+-{
+-}
+-
+-void jank_busy_ratio_show(struct seq_file *m, u32 win_idx, u64 now)
++static void jank_group_ratio_show(struct seq_file *m, u32 win_idx, u64 now)
++{
++}
++
++static void jank_busy_ratio_show(struct seq_file *m, u32 win_idx, u64 now)
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_cpuloadmonitor.c b/kernel/oplus_cpu/sched/sched_info/osi_cpuloadmonitor.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_cpuloadmonitor.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_cpuloadmonitor.c
+@@ -234 +234 @@
+-void hysteresis_process(u32 type, u64 in, u64 del_time, int *out)
++static __maybe_unused void hysteresis_process(u32 type, u64 in, u64 del_time, int *out)
+@@ -396 +396 @@
+-int send_to_user_netlink(int data)
++static int send_to_user_netlink(int data)
+@@ -403 +403 @@
+-int send_to_user_with_usage(int sock_no, int *data, int cnt)
++static int send_to_user_with_usage(int sock_no, int *data, int cnt)
+@@ -598 +598 @@
+-void highload_report(void)
++static void highload_report(void)
+@@ -628 +628 @@
+-void highload_report_sample(void)
++static void highload_report_sample(void)
+@@ -666 +666 @@
+-void init_bg_dstate(void)
++static void init_bg_dstate(void)
+@@ -709 +709 @@
+-void check_lowload(void)
++static void check_lowload(void)
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_debug.c b/kernel/oplus_cpu/sched/sched_info/osi_debug.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_debug.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_debug.c
+@@ -82 +82 @@
+-void bounded_target_latency_test(u32 cpu, u32 load, u32 second)
++static void bounded_target_latency_test(u32 cpu, u32 load, u32 second)
+@@ -114 +114 @@
+-void pelt_util_est(u32 runtime, u32 sleeptime,
++static void pelt_util_est(u32 runtime, u32 sleeptime,
+@@ -138 +138 @@
+-void __maybe_unused bounded_target_latency_test_bak(void)
++static void __maybe_unused bounded_target_latency_test_bak(void)
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.c b/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.c
+@@ -201,2 +201,2 @@
+-		arch_atomic_long_set(&maj_flt_stat[i], 0);
+-		arch_atomic_long_set(&min_flt_stat[i], 0);
++		atomic_long_set(&maj_flt_stat[i], 0);
++		atomic_long_set(&min_flt_stat[i], 0);
+@@ -243 +243 @@
+-void ohm_trig_init(void)
++static void ohm_trig_init(void)
+@@ -257 +257 @@
+-void ohm_logon_init(void)
++static void ohm_logon_init(void)
+@@ -271 +271 @@
+-void ohm_ctrl_init(void)
++static void ohm_ctrl_init(void)
+@@ -330 +330 @@
+-void ohm_detect_work(struct work_struct *work)
++static __maybe_unused void ohm_detect_work(struct work_struct *work)
+@@ -446 +446 @@
+-void ohm_para_init(void)
++static void ohm_para_init(void)
+@@ -465 +465 @@
+-void ohm_para_update(void)
++static void ohm_para_update(void)
+@@ -599 +599 @@
+-	char page[LATENCY_BUF_MAX] = { 0 };
++	char *page __free(kfree) = kmalloc(LATENCY_BUF_MAX, GFP_KERNEL);
+@@ -606 +606,3 @@
+-	len += sprintf(page + len, "%-16s", "latency");
++	if (!page)
++		return -ENOMEM;
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "latency");
+@@ -608,2 +610,2 @@
+-		len += sprintf(page + len, "%-10s", format_str[i]);
+-	len += sprintf(page + len, "\n");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10s", format_str[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
+@@ -612 +614 @@
+-	len += sprintf(page + len, "%-16s", "iowait_all:");
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "iowait_all:");
+@@ -614,4 +616,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->all.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	len += sprintf(page + len, "%-16s", "iowait_fg:");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->all.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "iowait_fg:");
+@@ -619,4 +621,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->fg.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	len += sprintf(page + len, "%-16s", "iowait_ux:");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->fg.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "iowait_ux:");
+@@ -624,4 +626,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->ux.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	len += sprintf(page + len, "%-16s", "iowait_rt:");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->ux.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "iowait_rt:");
+@@ -629,2 +631,2 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->rt.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->rt.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
+@@ -633 +635 @@
+-	len += sprintf(page + len, "%-16s", "fsync_all:");
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "fsync_all:");
+@@ -635,4 +637,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->all.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	len += sprintf(page + len, "%-16s", "fsync_fg:");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->all.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "fsync_fg:");
+@@ -640,4 +642,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->fg.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	len += sprintf(page + len, "%-16s", "fsync_ux:");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->fg.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "fsync_ux:");
+@@ -645,4 +647,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->ux.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	len += sprintf(page + len, "%-16s", "fsync_rt:");
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->ux.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-16s", "fsync_rt:");
+@@ -650,7 +652,4 @@
+-		len += sprintf(page + len, "%-10llu", sched_stat->rt.latency_dist[i]);
+-	len += sprintf(page + len, "\n");
+-
+-	if (len > LATENCY_BUF_MAX)
+-		len = LATENCY_BUF_MAX;
+-
+-	return sched_data_to_user(buff, count, off, page, len);
++		len += scnprintf(page + len, LATENCY_BUF_MAX - len, "%-10llu", sched_stat->rt.latency_dist[i]);
++	len += scnprintf(page + len, LATENCY_BUF_MAX - len, "\n");
++
++	return simple_read_from_buffer(buff, count, off, page, len);
+@@ -858 +857 @@
+-	char page[BUFFER_SIZE_L] = {0};
++	char *page __free(kfree) = kmalloc(BUFFER_SIZE_L, GFP_KERNEL);
+@@ -862,0 +862,2 @@
++	if (!page)
++		return -ENOMEM;
+@@ -873,4 +874,4 @@
+-	len += snprintf(page + len, sizeof(page) - len, "%u ", cpufreq_quick_get_max(cpu));
+-	}
+-
+-	return sched_data_to_user(buff, count, off, page, len);
++	len += scnprintf(page + len, BUFFER_SIZE_L - len, "%u ", cpufreq_quick_get_max(cpu));
++	}
++
++	return simple_read_from_buffer(buff, count, off, page, len);
+@@ -1131 +1132 @@
+-void android_vh_exit_check_pagefault_handler(void *unused, struct task_struct *p)
++static void android_vh_exit_check_pagefault_handler(void *unused, struct task_struct *p)
+@@ -1136,2 +1137,2 @@
+-		arch_atomic_long_add((long)p->maj_flt, &maj_flt_stat[0]);
+-		arch_atomic_long_add((long)p->min_flt, &min_flt_stat[0]);
++		atomic_long_add((long)p->maj_flt, &maj_flt_stat[0]);
++		atomic_long_add((long)p->min_flt, &min_flt_stat[0]);
+@@ -1141,2 +1142,2 @@
+-			arch_atomic_long_add((long)p->maj_flt, &maj_flt_stat[i]);
+-			arch_atomic_long_add((long)p->min_flt, &min_flt_stat[i]);
++			atomic_long_add((long)p->maj_flt, &maj_flt_stat[i]);
++			atomic_long_add((long)p->min_flt, &min_flt_stat[i]);
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.h b/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.h
+--- a/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.h
++++ b/kernel/oplus_cpu/sched/sched_info/osi_healthinfo.h
+@@ -157,0 +158 @@
++void ohm_action_trig(int type);
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_hotthread.c b/kernel/oplus_cpu/sched/sched_info/osi_hotthread.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_hotthread.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_hotthread.c
+@@ -112 +112 @@
+-int find_in_plist(struct task_struct *p,  struct oplus_task_struct *ots)
++static int find_in_plist(struct task_struct *p,  struct oplus_task_struct *ots)
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_memory_monitor.c b/kernel/oplus_cpu/sched/sched_info/osi_memory_monitor.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_memory_monitor.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_memory_monitor.c
+@@ -56 +55,0 @@
+-extern void ohm_action_trig(int type);
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.c b/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.c
+@@ -89 +89 @@
+-bool is_current_type(unsigned long nr, unsigned long nowtype)
++static bool is_current_type(unsigned long nr, unsigned long nowtype)
+@@ -106 +106 @@
+-u64 get_irq_time(int update)
++static u64 get_irq_time(int update)
+@@ -134 +134 @@
+-void update_tasktrack_time_win(void)
++static void update_tasktrack_time_win(void)
+@@ -412 +412 @@
+-void __maybe_unused jankinfo_mark_taskstatus(struct task_struct *p,
++static void __maybe_unused jankinfo_mark_taskstatus(struct task_struct *p,
+@@ -457 +457 @@
+-void record_callstacks(struct task_struct *p, struct callstacks *csp, u64 delta)
++static void record_callstacks(struct task_struct *p, struct callstacks *csp, u64 delta)
+@@ -543 +543 @@
+-void jankinfo_tasktrack_update_time(struct task_struct *task,
++static void jankinfo_tasktrack_update_time(struct task_struct *task,
+@@ -599,2 +599,2 @@
+-void sched_stat_runtime_handler(void *unused,
+-			struct task_struct *tsk, u64 runtime, u64 vruntime)
++static void sched_stat_runtime_handler(void *unused,
++			struct task_struct *tsk, u64 runtime)
+@@ -605 +605 @@
+-void sched_stat_wait_handler(void *unused,
++static void sched_stat_wait_handler(void *unused,
+@@ -611 +611 @@
+-void sched_stat_sleep_handler(void *unused,
++static void sched_stat_sleep_handler(void *unused,
+@@ -617 +617 @@
+-void sched_stat_blocked_handler(void *unused,
++static void sched_stat_blocked_handler(void *unused,
+@@ -623 +623 @@
+-void sched_stat_iowait_handler(void *unused,
++static void sched_stat_iowait_handler(void *unused,
+@@ -629 +629 @@
+-void android_vh_futex_sleep_start_handelr(void *unused,
++static void android_vh_futex_sleep_start_handelr(void *unused,
+@@ -642 +642 @@
+-void android_vh_binder_wait_for_work_hanlder(void *unused,
++static void android_vh_binder_wait_for_work_hanlder(void *unused,
+@@ -687 +687 @@
+-void osi_scheduler_tick_handler(void *unused, struct rq *rq)
++static void osi_scheduler_tick_handler(void *unused, struct rq *rq)
+@@ -699 +699 @@
+-int tasktrack_register_hook(void)
++static int tasktrack_register_hook(void)
+@@ -717 +717 @@
+-int tasktrack_unregister_hook(void)
++static int tasktrack_unregister_hook(void)
+@@ -769,2 +769 @@
+-	hrtimer_init(&tasktrack_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-	tasktrack_timer.function = tasktrack_timer_handler;
++	hrtimer_setup(&tasktrack_timer, tasktrack_timer_handler, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.h b/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.h
+--- a/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.h
++++ b/kernel/oplus_cpu/sched/sched_info/osi_tasktrack.h
+@@ -14 +14 @@
+-enum trace_type {
++enum osi_trace_type {
+diff --git a/kernel/oplus_cpu/sched/sched_info/osi_topology.c b/kernel/oplus_cpu/sched/sched_info/osi_topology.c
+--- a/kernel/oplus_cpu/sched/sched_info/osi_topology.c
++++ b/kernel/oplus_cpu/sched/sched_info/osi_topology.c
+@@ -23 +23 @@
+-void update_cpu_mask(void)
++static void update_cpu_mask(void)
+diff --git a/kernel/oplus_cpu/sched/task_cpustats/task_cpustats.c b/kernel/oplus_cpu/sched/task_cpustats/task_cpustats.c
+--- a/kernel/oplus_cpu/sched/task_cpustats/task_cpustats.c
++++ b/kernel/oplus_cpu/sched/task_cpustats/task_cpustats.c
+@@ -14,0 +15 @@
++#include "../sched_assist/sa_common.h"
+@@ -48,0 +50 @@
++	rcu_read_lock();
+@@ -50,5 +52,10 @@
+-		struct em_perf_state *cs = domain->table + i;
+-
+-		if (cs->frequency == freq)
+-			return cs->power;
+-	}
++		struct em_perf_state *cs = em_perf_state_from_pd(domain) + i;
++
++		if (cs->frequency == freq) {
++			int power = cs->power;
++
++			rcu_read_unlock();
++			return power;
++		}
++	}
++	rcu_read_unlock();
+@@ -129,0 +137 @@
++		rcu_read_lock();
+@@ -131 +139 @@
+-			struct em_perf_state *cs = domain->table + i;
++			struct em_perf_state *cs = em_perf_state_from_pd(domain) + i;
+@@ -135,0 +144 @@
++		rcu_read_unlock();
+@@ -168 +177 @@
+-				atomic64_add(get_power(i, ktask_cpustat[i].cpustat[j].freq) * jiffies_to_msecs(r_time),
++				atomic64_add((u64)get_power(i, ktask_cpustat[i].cpustat[j].freq) * jiffies_to_msecs(r_time),
+@@ -324,2 +333,3 @@
+-static void account_task_time_handler(void *data, struct task_struct *p, struct rq *rq, int user_tick, int ticks)
+-{
++static void account_task_time_handler(void *data, struct task_struct *p, struct rq *rq, int user_tick)
++{
++	int ticks = sa_current_account_ticks();
+@@ -332 +342 @@
+-	if (p == rq->idle)
++	if (cpu >= CPU_NUM || ticks <= 0 || p == rq->idle)
+diff --git a/kernel/oplus_cpu/sched/task_sched/task_sched_info.c b/kernel/oplus_cpu/sched/task_sched/task_sched_info.c
+--- a/kernel/oplus_cpu/sched/task_sched/task_sched_info.c
++++ b/kernel/oplus_cpu/sched/task_sched/task_sched_info.c
+@@ -276 +276 @@
+-bool is_target_tid(int tid)
++static bool is_target_tid(int tid)
+@@ -428 +428 @@
+-u64 update_limit_call_info(bool flag_worker, int target_tid, char *comm)
++static u64 update_limit_call_info(bool flag_worker, int target_tid, char *comm)
+@@ -1249 +1249 @@
+-			__get_task_comm(target_cpu_freq_limit->min_comm, sizeof(target_cpu_freq_limit->min_comm), current);
++			get_task_comm(target_cpu_freq_limit->min_comm, current);
+@@ -1272 +1272 @@
+-			__get_task_comm(target_cpu_freq_limit->max_comm, sizeof(target_cpu_freq_limit->max_comm), current);
++			get_task_comm(target_cpu_freq_limit->max_comm, current);
+@@ -1456 +1456 @@
+-static void ctp_send_message_handler(void *data, struct task_struct *p, struct rq *rq, int user_tick, int ticks)
++static void ctp_send_message_handler(void *data, struct task_struct *p, struct rq *rq, int user_tick)
+diff --git a/qcom-cpufreq-hw.c b/qcom-cpufreq-hw.c
+--- a/qcom-cpufreq-hw.c
++++ b/qcom-cpufreq-hw.c
+@@ -6,0 +7,3 @@
++#include <linux/cpufreq_bouncing.h>
++#include <linux/cpufreq_health.h>
++#include <linux/oplus_omrg.h>
+@@ -166,0 +170,2 @@
++	if (!data)
++		return 0;
+@@ -176,10 +181,3 @@
+-	if (val < cpu_counter->prev_cycle_counter) {
+-		/* Handle counter overflow */
+-		cpu_counter->total_cycle_counter += UINT_MAX -
+-			cpu_counter->prev_cycle_counter + val;
+-		cpu_counter->prev_cycle_counter = val;
+-	} else {
+-		cpu_counter->total_cycle_counter += val -
+-			cpu_counter->prev_cycle_counter;
+-		cpu_counter->prev_cycle_counter = val;
+-	}
++	/* Unsigned subtraction includes the rollover from UINT_MAX to zero. */
++	cpu_counter->total_cycle_counter += (u32)(val - cpu_counter->prev_cycle_counter);
++	cpu_counter->prev_cycle_counter = val;
+@@ -284,0 +283 @@
++	omrg_cpufreq_check_limit(policy, policy->freq_table[index].frequency);
+@@ -418,0 +418 @@
++		of_node_put(args.np);
+@@ -740,0 +741 @@
++	of_node_put(args.np);
+@@ -826,6 +826,0 @@
+-	if (policy_has_boost_freq(policy)) {
+-		ret = cpufreq_enable_boost_support();
+-		if (ret)
+-			dev_warn(cpu_dev, "failed to enable boost: %d\n", ret);
+-	}
+-
+@@ -846,0 +842 @@
++	omrg_cpufreq_unregister(policy);
+@@ -859,7 +855,6 @@
+-}
+-
+-static struct freq_attr *qcom_cpufreq_hw_attr[] = {
+-	&cpufreq_freq_attr_scaling_available_freqs,
+-	&cpufreq_freq_attr_scaling_boost_freqs,
+-	NULL
+-};
++
++	omrg_cpufreq_register(policy);
++	if (cpufreq_health_register(policy))
++		pr_err("cpufreq health init failed for CPU%u\n", policy->cpu);
++	cb_stuff_init(policy);
++}
+@@ -881 +875,0 @@
+-	.attr		= qcom_cpufreq_hw_attr,
+@@ -882,0 +877 @@
++	.set_boost	= cpufreq_boost_set_sw,
+@@ -936 +931 @@
+-	.remove_new = qcom_cpufreq_hw_driver_remove,
++	.remove = qcom_cpufreq_hw_driver_remove,

@@ -1,0 +1,1294 @@
+diff --git a/kernel/oplus_cpu/uad/cpufreq_uag.h b/kernel/oplus_cpu/uad/cpufreq_uag.h
+--- a/kernel/oplus_cpu/uad/cpufreq_uag.h
++++ b/kernel/oplus_cpu/uad/cpufreq_uag.h
+@@ -10,0 +11,2 @@
++ssize_t set_sugov_tl_uag(unsigned int cpu, char *buf);
++void set_capacity_margin_dvfs_changed_uag(bool changed);
+@@ -106,2 +108,2 @@
+-	unsigned int		fbg_gt_sys_cnt;
+-	unsigned int		total_cnt;
++	atomic_t		fbg_gt_sys_cnt;
++	atomic_t		total_cnt;
+@@ -114 +116,3 @@
+-static int init_flag[MAX_CLUSTERS];
++extern struct cpufreq_governor cpufreq_uag_gov;
++/* Readers hold rcu_read_lock() until the last policy access. */
++struct uag_gov_policy *uag_policy_rcu(struct cpufreq_policy *policy);
+@@ -125 +129 @@
+-unsigned int pd_get_nr_caps(int cluster_id);
++unsigned int pd_get_nr_caps(int cpu);
+diff --git a/kernel/oplus_cpu/uad/cpufreq_uag_main.c b/kernel/oplus_cpu/uad/cpufreq_uag_main.c
+--- a/kernel/oplus_cpu/uad/cpufreq_uag_main.c
++++ b/kernel/oplus_cpu/uad/cpufreq_uag_main.c
+@@ -7 +7 @@
+-#include <linux/kprobes.h>
++#include <linux/cpufreq.h>
+@@ -47,5 +47,16 @@
+-#if IS_ENABLED(CONFIG_OPLUS_SCHED_TUNE)
+-typedef unsigned long (*stune_util_t)(int cpu, unsigned long other_util,
+-		unsigned long util);
+-stune_util_t _stune_util;
+-#endif
++#include <kernel/oplus_cpu/sched/sched_assist/sa_common.h>
++#include <linux/waffle-uag.h>
++
++static DEFINE_PER_CPU(bool, uag_cobuck_boosted);
++static DEFINE_PER_CPU(struct uag_gov_policy __rcu *, uag_active);
++
++struct uag_gov_policy *uag_policy_rcu(struct cpufreq_policy *policy)
++{
++	int cpu = cpumask_first(policy->related_cpus);
++	struct uag_gov_policy *sg_policy = rcu_dereference(per_cpu(uag_active, cpu));
++
++	if (READ_ONCE(policy->governor) != &cpufreq_uag_gov ||
++	    !sg_policy || sg_policy->policy != policy)
++		return NULL;
++	return sg_policy;
++}
+@@ -103 +114,6 @@
+-static DEFINE_PER_CPU(struct uag_gov_tunables *, cached_tunables);
++struct uag_saved_policy {
++	unsigned int hispeed_load;
++	unsigned int hispeed_freq;
++	bool valid;
++};
++static DEFINE_PER_CPU(struct uag_saved_policy, uag_cached_tunables);
+@@ -138,2 +154 @@
+-	if (unlikely(sg_policy->soft_limits_changed)) {
+-		sg_policy->soft_limits_changed = false;
++	if (unlikely(xchg(&sg_policy->soft_limits_changed, false))) {
+@@ -336 +351 @@
+-unsigned int find_util_l(struct uag_gov_policy *sg_policy, unsigned int util)
++static unsigned int find_util_l(struct uag_gov_policy *sg_policy, unsigned int util)
+@@ -349 +364 @@
+-unsigned int find_util_h(struct uag_gov_policy *sg_policy, unsigned int util)
++static unsigned int find_util_h(struct uag_gov_policy *sg_policy, unsigned int util)
+@@ -373 +388 @@
+-unsigned int find_util_l(struct uag_gov_policy *sg_policy, unsigned int util)
++static unsigned int find_util_l(struct uag_gov_policy *sg_policy, unsigned int util)
+@@ -386 +401 @@
+-unsigned int find_util_h(struct uag_gov_policy *sg_policy, unsigned int util)
++static unsigned int find_util_h(struct uag_gov_policy *sg_policy, unsigned int util)
+@@ -401 +416 @@
+-		if (target_idx == sg_policy->len)
++		if (target_idx < 0)
+@@ -409 +424 @@
+-unsigned int find_closest_util(struct uag_gov_policy *sg_policy, unsigned int util,
++static unsigned int find_closest_util(struct uag_gov_policy *sg_policy, unsigned int util,
+@@ -530,13 +545,3 @@
+-		struct walt_sched_cluster *cluster;
+-		cluster = cpu_cluster(policy->cpu);
+-		if (next_freq > fmax_cap[SMART_FMAX_CAP][cluster->id]) {
+-			next_freq = fmax_cap[SMART_FMAX_CAP][cluster->id];
+-		}
+-		if (next_freq > fmax_cap[HIGH_PERF_CAP][cluster->id]) {
+-			next_freq = fmax_cap[HIGH_PERF_CAP][cluster->id];
+-		}
+-		if (next_freq > fmax_cap[PARTIAL_HALT_CAP][cluster->id]) {
+-			next_freq = fmax_cap[PARTIAL_HALT_CAP][cluster->id];
+-		}
+-#endif
+-		freq = next_freq;
++		next_freq = walt_uag_limit(policy->cpu, next_freq);
++#endif
++		freq = cpufreq_driver_resolve_freq(policy, next_freq);
+@@ -621,5 +626,8 @@
+-#if IS_ENABLED(CONFIG_OPLUS_SCHED_TUNE)
+-	if (_stune_util)
+-		util = (*_stune_util)(sg_cpu->cpu, 0, util);
+-#endif
+-	return uclamp_rq_util_with(rq, util, NULL);
++	util = sa_boost_util(sg_cpu->cpu, util);
++	if (static_branch_likely(&sched_uclamp_used)) {
++		unsigned long lo = uclamp_rq_get(rq, UCLAMP_MIN);
++		unsigned long hi = uclamp_rq_get(rq, UCLAMP_MAX);
++
++		util = clamp(util, lo, max(lo, hi));
++	}
++	return util;
+@@ -627,0 +636,10 @@
++
++static int uag_opp_index(struct uag_gov_policy *sg, unsigned int freq)
++{
++	int i;
++
++	for (i = 0; i < sg->len; i++)
++		if (pd_get_cpu_freq(sg->policy->cpu, i) == freq)
++			return i;
++	return -EINVAL;
++}
+@@ -641 +659 @@
+-		opp = cpufreq_frequency_table_get_index(sg_policy->policy, freq);
++		opp = uag_opp_index(sg_policy, freq);
+@@ -714,8 +732,7 @@
+-void set_soft_limit_freq(struct cpufreq_policy *policy, unsigned int soft_freq)
+-{
+-	struct uag_gov_policy *sg_policy = policy->governor_data;
+-	struct uag_gov_tunables *tunables;
+-	unsigned long flags;
+-	struct cpumask *cpus;
+-	unsigned int first_cpu;
+-	int cluster_id;
++/* Serialize the pressure update with both sysfs attributes and frame hints. */
++static void uag_set_limit(struct uag_gov_policy *sg_policy, unsigned int soft_freq)
++{
++	struct uag_gov_tunables *tunables = sg_policy->tunables;
++	struct cpufreq_policy *policy = sg_policy->policy;
++	int first_cpu = cpumask_first(policy->related_cpus);
++	unsigned long flags, util;
+@@ -724,11 +741 @@
+-	cpus = policy->related_cpus;
+-	first_cpu = cpumask_first(cpus);
+-	cluster_id = topology_cluster_id(first_cpu);
+-
+-	if (cluster_id >= MAX_CLUSTERS || cluster_id < 0)
+-		return;
+-
+-	if (init_flag[cluster_id] == 0)
+-		return;
+-
+-	tunables = sg_policy->tunables;
++	util = freq2util(sg_policy, soft_freq);
+@@ -737 +744,3 @@
+-	tunables->soft_limit_util = freq2util(sg_policy, soft_freq);
++	tunables->soft_limit_util = util;
++	walt_uag_soft_limit(policy, tunables->soft_limit_enable ? soft_freq : UINT_MAX);
++	WRITE_ONCE(sg_policy->soft_limits_changed, true);
+@@ -740,5 +749,12 @@
+-	trace_set_soft_limit_freq(first_cpu, soft_freq, tunables->soft_limit_util);
+-
+-	topology_update_thermal_pressure(cpus, soft_freq);
+-
+-	sg_policy->soft_limits_changed = true;
++	trace_set_soft_limit_freq(first_cpu, soft_freq, util);
++}
++
++void set_soft_limit_freq(struct cpufreq_policy *policy, unsigned int soft_freq)
++{
++	struct uag_gov_policy *sg_policy;
++
++	rcu_read_lock();
++	sg_policy = uag_policy_rcu(policy);
++	if (sg_policy)
++		uag_set_limit(sg_policy, soft_freq);
++	rcu_read_unlock();
+@@ -820 +836 @@
+-	bool is_migration = sg_cpu->flags & WALT_CPUFREQ_IC_MIGRATION;
++	bool is_migration = sg_cpu->flags & WALT_CPUFREQ_IC_MIGRATION_BIT;
+@@ -832 +848 @@
+-		max_and_reason(util, sg_policy->hispeed_util, sg_cpu, CPUFREQ_REASON_HISPEED);
++		max_and_reason(util, sg_policy->hispeed_util, sg_cpu, CPUFREQ_REASON_HISPEED_BIT);
+@@ -835 +851 @@
+-		max_and_reason(util, *max, sg_cpu, CPUFREQ_REASON_NWD);
++		max_and_reason(util, *max, sg_cpu, CPUFREQ_REASON_NWD_BIT);
+@@ -846 +862 @@
+-		max_and_reason(util, cpu_util, sg_cpu, CPUFREQ_REASON_EARLY_DET);
++		max_and_reason(util, cpu_util, sg_cpu, CPUFREQ_REASON_EARLY_DET_BIT);
+@@ -906 +922 @@
+-	bool set_iowait_boost = flags & WALT_CPUFREQ_IOWAIT;
++	bool set_iowait_boost = flags & WALT_CPUFREQ_IOWAIT_BIT;
+@@ -1019,4 +1035,5 @@
+-	struct cpufreq_policy cobuck_policy;
+-	struct uag_gov_policy *cobuck_sg_policy;
+-	unsigned int cobuck_volt, cobuck_cid, cobuck_first_cpu;
+-	unsigned int curr_first_cpu, curr_cid, curr_volt, opp_freq, opp_volt;
++	struct cpufreq_policy *peer;
++	bool peer_boosted;
++	unsigned int cobuck_cid, cobuck_first_cpu;
++	int cobuck_volt, curr_volt, opp_volt;
++	unsigned int curr_first_cpu, curr_cid, opp_freq;
+@@ -1041 +1058,2 @@
+-	if (cpufreq_get_policy(&cobuck_policy, cobuck_cpu))
++	peer = cpufreq_cpu_get(cobuck_cpu);
++	if (!peer)
+@@ -1043,2 +1061,3 @@
+-
+-	if (strcmp(cobuck_policy.governor->name, "uag"))
++	cobuck_first_cpu = cpumask_first(peer->related_cpus);
++	if (!rcu_access_pointer(per_cpu(uag_active, cobuck_first_cpu))) {
++		cpufreq_cpu_put(peer);
+@@ -1046,7 +1065,2 @@
+-
+-	cobuck_sg_policy = cobuck_policy.governor_data;
+-
+-	if (!cobuck_sg_policy)
+-		return next_freq;
+-
+-	cobuck_first_cpu = cpumask_first(cobuck_policy.related_cpus);
++	}
++	peer_boosted = READ_ONCE(per_cpu(uag_cobuck_boosted, cobuck_first_cpu));
+@@ -1054 +1068,2 @@
+-	cobuck_volt = freq_to_voltage(cobuck_cid, cobuck_policy.cur);
++	cobuck_volt = freq_to_voltage(cobuck_cid, READ_ONCE(peer->cur));
++	cpufreq_cpu_put(peer);
+@@ -1059,0 +1075,2 @@
++	if (curr_volt <= 0 || cobuck_volt <= 0)
++		return next_freq;
+@@ -1061 +1078 @@
+-	opp = cpufreq_frequency_table_get_index(sg_policy->policy, next_freq);
++	opp = uag_opp_index(sg_policy, next_freq);
+@@ -1075 +1092 @@
+-		if (lowest_volt_diff >= abs(opp_volt - cobuck_volt)) {
++		if (opp_volt > 0 && lowest_volt_diff >= abs(opp_volt - cobuck_volt)) {
+@@ -1081 +1098 @@
+-		sg_policy->cobuck_boosted = 0;
++		WRITE_ONCE(per_cpu(uag_cobuck_boosted, curr_first_cpu), 0);
+@@ -1083,2 +1100,2 @@
+-	} else if (cobuck_sg_policy->cobuck_boosted) {
+-		sg_policy->cobuck_boosted = 0;
++	} else if (peer_boosted) {
++		WRITE_ONCE(per_cpu(uag_cobuck_boosted, curr_first_cpu), 0);
+@@ -1088 +1105 @@
+-	sg_policy->cobuck_boosted = 1;
++	WRITE_ONCE(per_cpu(uag_cobuck_boosted, curr_first_cpu), 1);
+@@ -1188 +1205 @@
+-		trace_printk("[eas_opt]: enable_iowait_boost=%d, cpu:%d, max:%d, cpu->util:%d,iowait_util:%d\n",
++		trace_printk("[eas_opt]: enable_iowait_boost=%d, cpu:%d, max:%lu, cpu->util:%lu,iowait_util:%lu\n",
+@@ -1226,2 +1243,2 @@
+-			trace_printk("[eas_opt]: cluster_id: %d, capacity: %d, util_thresh: %d, util_orig: %d, "
+-					"util: %d, avg_nr_running: %d, oplus_cap_multiple: %d,nr_oplus_cap_multiple: %d, util_thresh: %d\n",
++			trace_printk("[eas_opt]: cluster_id: %d, capacity: %lu, util_thresh: %d, util_orig: %lu, "
++					"util: %lu, avg_nr_running: %d, oplus_cap_multiple: %d,nr_oplus_cap_multiple: %d, util_thresh: %d\n",
+@@ -1238 +1255,2 @@
+-	next_f = cpufreq_driver_resolve_freq(sg_policy->policy, next_f);
++	next_f = cpufreq_driver_resolve_freq(sg_policy->policy,
++			walt_uag_limit(sg_policy->policy->cpu, next_f));
+@@ -1301 +1319 @@
+-			trace_printk("[eas_opt]: enable_iowait_boost=%d, cpu:%d, max:%d, cpu->util:%d,iowait_util:%d\n",
++			trace_printk("[eas_opt]: enable_iowait_boost=%d, cpu:%d, max:%lu, cpu->util:%lu,iowait_util:%lu\n",
+@@ -1349 +1367 @@
+-			trace_printk("[eas_opt]: cluster_id: %d, util_orig: %d, util: %d, avg_nr_running: %d, oplus_cap_multiple: %d,nr_oplus_cap_multiple: %d, util_thresh: %d\n",
++			trace_printk("[eas_opt]: cluster_id: %d, util_orig: %lu, util: %lu, avg_nr_running: %d, oplus_cap_multiple: %d,nr_oplus_cap_multiple: %d, util_thresh: %d\n",
+@@ -1394 +1412 @@
+-		&& !(flags & WALT_CPUFREQ_CONTINUE)
++		&& !(flags & WALT_CPUFREQ_CONTINUE_BIT)
+@@ -1406 +1424,2 @@
+-		next_f = cpufreq_driver_resolve_freq(sg_policy->policy, next_f);
++		next_f = cpufreq_driver_resolve_freq(sg_policy->policy,
++			walt_uag_limit(sg_policy->policy->cpu, next_f));
+@@ -1511 +1530 @@
+-	return sprintf(buf, "%llu\n", tunables->reduce_pct_of_stall);
++	return sprintf(buf, "%d\n", tunables->reduce_pct_of_stall);
+@@ -1677 +1696,2 @@
+-	if (!new_util_loads)
++	if (!new_util_loads) {
++		kfree(new_target_loads);
+@@ -1678,0 +1699 @@
++	}
+@@ -1707,3 +1728 @@
+-	struct uag_gov_tunables *tunables;
+-	struct gov_attr_set *attr_set;
+-	size_t count;
++	ssize_t ret = -EINVAL;
+@@ -1713 +1731,0 @@
+-
+@@ -1717,0 +1736 @@
++	down_read(&policy->rwsem);
+@@ -1719,11 +1738,6 @@
+-	if (!sg_policy)
+-		return -EINVAL;
+-
+-	tunables = sg_policy->tunables;
+-	if (!tunables)
+-		return -ENOMEM;
+-
+-	attr_set = &tunables->attr_set;
+-	count = strlen(buf);
+-
+-	return target_loads_store(attr_set, buf, count);
++	if (policy->governor == &cpufreq_uag_gov &&
++	    sg_policy && sg_policy->tunables)
++		ret = target_loads_store(&sg_policy->tunables->attr_set, buf, strlen(buf));
++	up_read(&policy->rwsem);
++	cpufreq_cpu_put(policy);
++	return ret;
+@@ -1793 +1807 @@
+-	ret = sprintf(buf, "%u\n", tunables->soft_limit_freq);
++	ret = sprintf(buf, "%lu\n", tunables->soft_limit_freq);
+@@ -1799,0 +1814,20 @@
++				     size_t count)
++{
++	struct uag_gov_policy *sg_policy;
++	unsigned int soft_freq;
++
++	if (kstrtouint(buf, 10, &soft_freq))
++		return -EINVAL;
++	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook)
++		uag_set_limit(sg_policy, soft_freq);
++	return count;
++}
++
++static ssize_t break_freq_margin_show(struct gov_attr_set *attr_set, char *buf)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->break_freq_margin);
++}
++
++static ssize_t break_freq_margin_store(struct gov_attr_set *attr_set, const char *buf,
+@@ -1800,0 +1835,68 @@
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	if (kstrtouint(buf, 10, &tunables->break_freq_margin))
++		return -EINVAL;
++
++	return count;
++}
++
++static ssize_t soft_limit_enable_show(struct gov_attr_set *attr_set, char *buf)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	return scnprintf(buf, PAGE_SIZE, "%u\n", READ_ONCE(tunables->soft_limit_enable));
++}
++
++static ssize_t soft_limit_enable_store(struct gov_attr_set *attr_set, const char *buf,
++				   size_t count)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	struct uag_gov_policy *sg_policy;
++	unsigned long flags;
++	bool enable;
++
++	if (kstrtobool(buf, &enable))
++		return -EINVAL;
++	spin_lock_irqsave(&tunables->soft_limit_freq_lock, flags);
++	WRITE_ONCE(tunables->soft_limit_enable, enable);
++	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {
++		walt_uag_soft_limit(sg_policy->policy,
++				    enable ? tunables->soft_limit_freq : UINT_MAX);
++		WRITE_ONCE(sg_policy->soft_limits_changed, true);
++	}
++	spin_unlock_irqrestore(&tunables->soft_limit_freq_lock, flags);
++
++	return count;
++}
++#endif /* CONFIG_OPLUS_UAG_SOFT_LIMIT */
++
++static ssize_t cobuck_enable_show(struct gov_attr_set *attr_set, char *buf)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->cobuck_enable);
++}
++
++static ssize_t cobuck_enable_store(struct gov_attr_set *attr_set, const char *buf,
++				   size_t count)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	if (kstrtobool(buf, &tunables->cobuck_enable))
++		return -EINVAL;
++
++	return count;
++}
++
++#ifdef CONFIG_OPLUS_MULTI_LV_TL
++static ssize_t multi_tl_enable_show(struct gov_attr_set *attr_set, char *buf)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
++
++	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->multi_tl_enable);
++}
++
++static ssize_t multi_tl_enable_store(struct gov_attr_set *attr_set, const char *buf,
++				   size_t count)
+@@ -1804,93 +1905,0 @@
+-	struct cpufreq_policy *policy;
+-	unsigned int soft_freq;
+-	unsigned long flags;
+-	struct cpumask *cpus;
+-
+-	sg_policy = list_first_entry(&attr_set->policy_list, struct uag_gov_policy, tunables_hook);
+-	if (!sg_policy) {
+-		pr_err("sg_policy is null\n");
+-		return count;
+-	}
+-
+-	if (kstrtouint(buf, 10, &soft_freq))
+-		return -EINVAL;
+-
+-	spin_lock_irqsave(&tunables->soft_limit_freq_lock, flags);
+-	tunables->soft_limit_freq = soft_freq;
+-	tunables->soft_limit_util = freq2util(sg_policy, soft_freq);
+-	spin_unlock_irqrestore(&tunables->soft_limit_freq_lock, flags);
+-
+-	policy = sg_policy->policy;
+-	cpus = policy->related_cpus;
+-	topology_update_thermal_pressure(cpus, soft_freq);
+-	return count;
+-}
+-
+-static ssize_t break_freq_margin_show(struct gov_attr_set *attr_set, char *buf)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->break_freq_margin);
+-}
+-
+-static ssize_t break_freq_margin_store(struct gov_attr_set *attr_set, const char *buf,
+-					size_t count)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	if (kstrtouint(buf, 10, &tunables->break_freq_margin))
+-		return -EINVAL;
+-
+-	return count;
+-}
+-
+-static ssize_t soft_limit_enable_show(struct gov_attr_set *attr_set, char *buf)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->soft_limit_enable);
+-}
+-
+-static ssize_t soft_limit_enable_store(struct gov_attr_set *attr_set, const char *buf,
+-				   size_t count)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	if (kstrtobool(buf, &tunables->soft_limit_enable))
+-		return -EINVAL;
+-
+-	return count;
+-}
+-#endif /* CONFIG_OPLUS_UAG_SOFT_LIMIT */
+-
+-static ssize_t cobuck_enable_show(struct gov_attr_set *attr_set, char *buf)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->cobuck_enable);
+-}
+-
+-static ssize_t cobuck_enable_store(struct gov_attr_set *attr_set, const char *buf,
+-				   size_t count)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	if (kstrtobool(buf, &tunables->cobuck_enable))
+-		return -EINVAL;
+-
+-	return count;
+-}
+-
+-#ifdef CONFIG_OPLUS_MULTI_LV_TL
+-static ssize_t multi_tl_enable_show(struct gov_attr_set *attr_set, char *buf)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-
+-	return scnprintf(buf, PAGE_SIZE, "%u\n", tunables->multi_tl_enable);
+-}
+-
+-static ssize_t multi_tl_enable_store(struct gov_attr_set *attr_set, const char *buf,
+-				   size_t count)
+-{
+-	struct uag_gov_tunables *tunables = to_uag_gov_tunables(attr_set);
+-	struct uag_gov_policy *sg_policy;
+@@ -1903,2 +1912,2 @@
+-			sg_policy->fbg_gt_sys_cnt = 0;
+-			sg_policy->total_cnt = 0;
++			atomic_set(&sg_policy->fbg_gt_sys_cnt, 0);
++			atomic_set(&sg_policy->total_cnt, 0);
+@@ -1954 +1963,2 @@
+-	if (!new_util_loads)
++	if (!new_util_loads) {
++		kfree(new_target_loads);
+@@ -1955,0 +1966 @@
++	}
+@@ -2105 +2116,22 @@
+-static struct kobj_type uag_gov_tunables_ktype = {
++static void uag_tunables_release(struct kobject *kobj)
++{
++	struct uag_gov_tunables *tunables = to_uag_gov_tunables(to_gov_attr_set(kobj));
++
++#ifdef CONFIG_OPLUS_UAG_USE_TL
++	if (tunables->target_loads != default_target_loads)
++		kfree(tunables->target_loads);
++	if (tunables->util_loads != default_target_loads)
++		kfree(tunables->util_loads);
++#endif
++#ifdef CONFIG_OPLUS_MULTI_LV_TL
++	/* The frame table aliases the primary pair. Only SYS owns another pair. */
++	if (tunables->multi_tl[UA_UTIL_SYS].target_loads != default_target_loads_sys)
++		kfree(tunables->multi_tl[UA_UTIL_SYS].target_loads);
++	if (tunables->multi_tl[UA_UTIL_SYS].util_loads != default_target_loads_sys)
++		kfree(tunables->multi_tl[UA_UTIL_SYS].util_loads);
++#endif
++	kfree(tunables);
++}
++
++static const struct kobj_type uag_gov_tunables_ktype = {
++	.release = uag_tunables_release,
+@@ -2112 +2143,0 @@
+-struct cpufreq_governor cpufreq_uag_gov;
+@@ -2131 +2162 @@
+-	for_each_cpu(cpu, sg_policy->policy->cpus) {
++	for_each_cpu(cpu, sg_policy->policy->related_cpus) {
+@@ -2218,8 +2248,0 @@
+-static void uag_gov_tunables_free(struct uag_gov_tunables *tunables)
+-{
+-	if (!have_governor_per_policy())
+-		global_tunables = NULL;
+-
+-	kfree(tunables);
+-}
+-
+@@ -2230,12 +2253,4 @@
+-	int cpu;
+-	struct uag_gov_tunables *cached = per_cpu(cached_tunables, policy->cpu);
+-
+-	if (!cached) {
+-		cached = kzalloc(sizeof(*tunables), GFP_KERNEL);
+-		if (!cached)
+-			return;
+-
+-		for_each_cpu(cpu, policy->related_cpus)
+-			per_cpu(cached_tunables, cpu) = cached;
+-	}
+-
++	struct uag_saved_policy *cached =
++		&per_cpu(uag_cached_tunables, cpumask_first(policy->related_cpus));
++
++	cached->valid = true;
+@@ -2250,3 +2265,4 @@
+-	struct uag_gov_tunables *cached = per_cpu(cached_tunables, policy->cpu);
+-
+-	if (!cached)
++	struct uag_saved_policy *cached =
++		&per_cpu(uag_cached_tunables, cpumask_first(policy->related_cpus));
++
++	if (!cached->valid)
+@@ -2256,0 +2273 @@
++	sg_policy->hispeed_util = target_util(sg_policy, tunables->hispeed_freq);
+@@ -2379,0 +2397,3 @@
++	if (!walt_uag_ready())
++		return -EAGAIN;
++
+@@ -2404 +2424,5 @@
+-	sg_policy->len = pd_get_nr_caps(cluster_id);
++	sg_policy->len = pd_get_nr_caps(first_cpu);
++	if (!sg_policy->len || cluster_id < 0 || cluster_id >= MAX_CLUSTERS) {
++		ret = -EINVAL;
++		goto free_sg_policy;
++	}
+@@ -2485,3 +2508,0 @@
+-	if (cluster_id < MAX_CLUSTERS)
+-		init_flag[cluster_id] = 1;
+-
+@@ -2488,0 +2510 @@
++	rcu_assign_pointer(per_cpu(uag_active, first_cpu), sg_policy);
+@@ -2495 +2517 @@
+-	uag_gov_tunables_free(tunables);
++	global_tunables = NULL;
+@@ -2515,8 +2537,5 @@
+-	unsigned int count;
+-	unsigned int first_cpu;
+-	int cluster_id;
+-
+-	first_cpu = cpumask_first(policy->related_cpus);
+-	cluster_id = topology_cluster_id(first_cpu);
+-	if (cluster_id < MAX_CLUSTERS)
+-		init_flag[cluster_id] = 0;
++	unsigned int first_cpu = cpumask_first(policy->related_cpus);
++
++	rcu_assign_pointer(per_cpu(uag_active, first_cpu), NULL);
++	synchronize_rcu();
++	WRITE_ONCE(per_cpu(uag_cobuck_boosted, first_cpu), false);
+@@ -2525,2 +2544,6 @@
+-
+-	count = gov_attr_set_put(&tunables->attr_set, &sg_policy->tunables_hook);
++	/* gov_attr_set_put() may release tunables immediately. */
++	mutex_lock(&tunables->attr_set.update_lock);
++	uag_gov_tunables_save(policy, tunables);
++	mutex_unlock(&tunables->attr_set.update_lock);
++	if (!gov_attr_set_put(&tunables->attr_set, &sg_policy->tunables_hook))
++		global_tunables = NULL;
+@@ -2528,5 +2551 @@
+-	if (!count) {
+-		uag_gov_tunables_save(policy, tunables);
+-		uag_gov_tunables_free(tunables);
+-	}
+-
++	walt_uag_soft_limit(policy, UINT_MAX);
+@@ -2596 +2614,0 @@
+-	uaggov_disabled = false;
+@@ -2619 +2636,0 @@
+-	uaggov_disabled = true;
+@@ -2681 +2698 @@
+-static void register_uag_hooks(void)
++static int register_uag_hooks(void)
+@@ -2690 +2707 @@
+-	register_trace_android_vh_map_util_freq(uag_update_util, NULL);
++	return register_trace_android_vh_map_util_freq(uag_update_util, NULL);
+@@ -2694,2 +2711,3 @@
+-	register_trace_android_vh_map_util_freq(nonlinear_map_util_freq, NULL);
+-#endif
++	return register_trace_android_vh_map_util_freq(nonlinear_map_util_freq, NULL);
++#endif
++	return 0;
+@@ -2712,0 +2731 @@
++	tracepoint_synchronize_unregister();
+@@ -2726,2 +2745,3 @@
+-	struct uag_gov_policy *sg_policy = NULL;
+-
++
++	/* uag_active contains exactly one RCU-published pointer per policy. */
++	rcu_read_lock();
+@@ -2729,3 +2749,3 @@
+-		struct uag_gov_cpu *sg_cpu = &per_cpu(uag_gov_cpu, cpu);
+-
+-		if (!sg_cpu->sg_policy || sg_policy == sg_cpu->sg_policy)
++		struct uag_gov_policy *sg_policy = rcu_dereference(per_cpu(uag_active, cpu));
++
++		if (!sg_policy)
+@@ -2733,10 +2753,5 @@
+-
+-		sg_policy = sg_cpu->sg_policy;
+-
+-		seq_printf(s, "policy%u\nfbg_gt_sys_cnt %u, total_cnt %u\n",
+-				cpu, sg_policy->fbg_gt_sys_cnt,
+-				sg_policy->total_cnt);
+-		sg_policy->fbg_gt_sys_cnt = 0;
+-		sg_policy->total_cnt = 0;
+-	}
+-
++		seq_printf(s, "policy%u\nfbg_gt_sys_cnt %u, total_cnt %u\n", cpu,
++			   atomic_xchg(&sg_policy->fbg_gt_sys_cnt, 0),
++			   atomic_xchg(&sg_policy->total_cnt, 0));
++	}
++	rcu_read_unlock();
+@@ -2758,25 +2772,0 @@
+-static inline void multi_tl_proc_create(struct proc_dir_entry *dir)
+-{
+-	if (!proc_create("multi_tl_stat", 0644, dir, &multi_tl_stat_ops))
+-		pr_warn("proc/uag/multi_tl_stat create failed\n");
+-}
+-#endif
+-
+-#if IS_ENABLED(CONFIG_OPLUS_SCHED_TUNE)
+-static int __nocfi DetectSymbol(void)
+-{
+-	int ret;
+-	static struct kprobe kp = {
+-	    .symbol_name = "stune_util"
+-	};
+-
+-	ret = register_kprobe(&kp);
+-	if (ret < 0) {
+-		pr_warn("Bypass  failed\n");
+-		return ret;
+-	}
+-	_stune_util = (stune_util_t)kp.addr;
+-	pr_info("_stune_util:%ps\n", _stune_util);
+-	unregister_kprobe(&kp);
+-	return 0;
+-}
+@@ -2821,5 +2810,0 @@
+-static void create_is_game_scene_proc_file(struct proc_dir_entry *dir)
+-{
+-	proc_create("is_game_scene", 0664, dir, &is_game_scene_proc_ops);
+-}
+-
+@@ -2828,2 +2813,16 @@
+-	int ret = 0;
+-
++	int ret = -ENOMEM;
++
++	dir = proc_mkdir("uag", NULL);
++	if (!dir)
++		return ret;
++#ifdef CONFIG_OPLUS_MULTI_LV_TL
++	if (!proc_create("multi_tl_stat", 0644, dir, &multi_tl_stat_ops))
++		goto remove_dir;
++#endif
++	if (!proc_create("is_game_scene", 0664, dir, &is_game_scene_proc_ops))
++		goto remove_dir;
++	ret = register_uag_hooks();
++	if (ret)
++		goto remove_dir;
++
++	/* Registration can immediately lead to governor initialization. */
+@@ -2831,19 +2830,5 @@
+-	if (ret)
+-		return ret;
+-
+-	dir = proc_mkdir("uag", NULL);
+-	if (!dir) {
+-		pr_err("proc/uag create failed\n");
+-		goto out;
+-	}
+-
+-#ifdef CONFIG_OPLUS_MULTI_LV_TL
+-	if (dir)
+-		multi_tl_proc_create(dir);
+-#endif
+-	register_uag_hooks();
+-#if IS_ENABLED(CONFIG_OPLUS_SCHED_TUNE)
+-	DetectSymbol();
+-#endif
+-	create_is_game_scene_proc_file(dir);
+-
++	if (!ret)
++		return 0;
++	unregister_uag_hooks();
++remove_dir:
++	proc_remove(dir);
+@@ -2851,2 +2836,4 @@
+-
+-out:
++}
++
++static void __exit cpufreq_uag_exit(void)
++{
+@@ -2854,5 +2841 @@
+-	return ret;
+-}
+-
+-static void __exit cpufreq_uag_exit(void)
+-{
++	unregister_uag_hooks();
+@@ -2860,2 +2843 @@
+-	unregister_uag_hooks();
+-	cpufreq_unregister_governor(&cpufreq_uag_gov);
++	proc_remove(dir);
+@@ -2866,0 +2849 @@
++MODULE_DESCRIPTION("Oplus UAG CPU frequency governor");
+diff --git a/kernel/oplus_cpu/uad/nonlinear_opp_cap.c b/kernel/oplus_cpu/uad/nonlinear_opp_cap.c
+--- a/kernel/oplus_cpu/uad/nonlinear_opp_cap.c
++++ b/kernel/oplus_cpu/uad/nonlinear_opp_cap.c
+@@ -27,0 +28 @@
++	unsigned int *freqs;
+@@ -36 +36,0 @@
+-static int entry_count;
+@@ -44 +44 @@
+-int set_sched_capacity_margin_dvfs(unsigned int capacity_margin)
++static __maybe_unused int set_sched_capacity_margin_dvfs(unsigned int capacity_margin)
+@@ -60 +60 @@
+-bool nonlinear_used(void)
++static __maybe_unused bool nonlinear_used(void)
+@@ -78 +78 @@
+-			return pd_info->caps[0];
++			return pd_info->caps[pd_info->nr_caps - 1];
+@@ -91,6 +91,4 @@
+-	int opp;
+-	unsigned long cap, max_cap;
+-	struct cpufreq_policy *policy;
+-
+-	policy = cpufreq_cpu_get(cpu);
+-	if (!policy)
++	unsigned int i, j;
++	unsigned long max_cap;
++
++	if (cpu >= nr_cpu_ids)
+@@ -98,4 +96,2 @@
+-
+-	opp = cpufreq_frequency_table_get_index(policy, freq);
+-	cpufreq_cpu_put(policy);
+-	if (opp < 0)
++	max_cap = arch_scale_cpu_capacity(cpu);
++	if (!max_cap)
+@@ -103,5 +99,13 @@
+-
+-	cap = pd_get_opp_capacity(cpu, opp);
+-	max_cap = arch_scale_cpu_capacity(cpu);
+-
+-	*scale = SCHED_CAPACITY_SCALE * cap / max_cap;
++	for (i = 0; i < pd_count; i++) {
++		struct pd_capacity_info *info = &pd_capacity_tbl[i];
++
++		if (!cpumask_test_cpu(cpu, &info->cpus))
++			continue;
++		for (j = 0; j < info->nr_caps; j++) {
++			if (freq == info->freqs[j]) {
++				*scale = SCHED_CAPACITY_SCALE * info->caps[j] / max_cap;
++				return;
++			}
++		}
++		return;
++	}
+@@ -111,3 +115,8 @@
+-unsigned int pd_get_nr_caps(int cluster_id)
+-{
+-	return pd_capacity_tbl[cluster_id].nr_caps;
++unsigned int pd_get_nr_caps(int cpu)
++{
++	int i;
++
++	for (i = 0; i < pd_count; i++)
++		if (cpumask_test_cpu(cpu, &pd_capacity_tbl[i].cpus))
++			return pd_capacity_tbl[i].nr_caps;
++	return 0;
+@@ -118,16 +127,9 @@
+-	struct em_perf_domain *pd;
+-
+-	if (!__nonlinear_used())
+-		return 0;
+-
+-	pd = em_cpu_get(cpu);
+-	if (!pd) {
+-		pr_err("pd is null\n");
+-		return 0;
+-	}
+-
+-#ifdef CONFIG_ARCH_MEDIATEK
+-	return (unsigned int)pd->table[pd->nr_perf_states - idx - 1].frequency;
+-#else
+-	return (unsigned int)pd->table[idx].frequency;
+-#endif /* CONFIG_ARCH_MEDIATEK */
++	int i;
++
++	for (i = 0; i < pd_count; i++) {
++		struct pd_capacity_info *info = &pd_capacity_tbl[i];
++
++		if (cpumask_test_cpu(cpu, &info->cpus) && idx >= 0 && idx < info->nr_caps)
++			return info->freqs[idx];
++	}
++	return 0;
+@@ -154 +156,3 @@
+-	if (!tunables->soft_limit_enable)
++	spin_lock_irqsave(&tunables->soft_limit_freq_lock, flags);
++	if (!tunables->soft_limit_enable) {
++		spin_unlock_irqrestore(&tunables->soft_limit_freq_lock, flags);
+@@ -156,2 +160 @@
+-
+-	spin_lock_irqsave(&tunables->soft_limit_freq_lock, flags);
++	}
+@@ -195,2 +198,2 @@
+-		sg_policy->fbg_gt_sys_cnt++;
+-	sg_policy->total_cnt++;
++		atomic_inc(&sg_policy->fbg_gt_sys_cnt);
++	atomic_inc(&sg_policy->total_cnt);
+@@ -208 +211 @@
+-void update_util_tl(struct uag_gov_policy *sg_policy, unsigned long *util)
++static void update_util_tl(struct uag_gov_policy *sg_policy, unsigned long *util)
+@@ -234,2 +236,0 @@
+-	unsigned int first_cpu;
+-	int cluster_id;
+@@ -238,11 +239,3 @@
+-	first_cpu = cpumask_first(policy->related_cpus);
+-	cluster_id = topology_cluster_id(first_cpu);
+-
+-	if (cluster_id >= MAX_CLUSTERS)
+-		return;
+-
+-	if (init_flag[cluster_id] == 0)
+-		return;
+-
+-	sg_policy = policy->governor_data;
+-
++	/* ACK also calls this hook with schedutil's private policy. */
++	rcu_read_lock();
++	sg_policy = uag_policy_rcu(policy);
+@@ -250 +243,2 @@
+-		update_util_tl(sg_policy, max_util);
++		nlopp_map_util_freq(sg_policy, util, freq, policy->related_cpus, max_util);
++	rcu_read_unlock();
+@@ -304,25 +298,4 @@
+-	if (data != NULL) {
+-		struct uag_gov_policy *sg_policy = (struct uag_gov_policy *)data;
+-		struct cpufreq_policy *policy = sg_policy->policy;
+-
+-		if (sg_policy->need_freq_update) {
+-			unsigned int idx_min, idx_max;
+-			unsigned int min_freq, max_freq;
+-
+-			idx_min = cpufreq_frequency_table_target(policy, policy->min,
+-						CPUFREQ_RELATION_L);
+-			idx_max = cpufreq_frequency_table_target(policy, policy->max,
+-						CPUFREQ_RELATION_H);
+-			min_freq = policy->freq_table[idx_min].frequency;
+-			max_freq = policy->freq_table[idx_max].frequency;
+-			*next_freq = clamp_val(*next_freq, min_freq, max_freq);
+-#ifdef CONFIG_ARCH_MEDIATEK
+-			j = clamp_val(j, idx_max, idx_min);
+-#else
+-			j = clamp_val(j, idx_min, idx_max);
+-#endif
+-		}
+-		policy->cached_target_freq = *next_freq;
+-		policy->cached_resolved_idx = j;
+-		sg_policy->cached_raw_freq = map_util_freq(temp_util, freq, cap);
+-	}
++	/* The EM is dense. Only the CPUFreq core can resolve hardware LUT holes. */
++	if (i < pd_count && data)
++		((struct uag_gov_policy *)data)->cached_raw_freq =
++			map_util_freq(temp_util, freq, cap);
+@@ -342 +315,2 @@
+-	if (cluster_id < MAX_CLUSTERS && init_flag[cluster_id] == 1)
++	rcu_read_lock();
++	if (cluster_id >= 0 && cluster_id < MAX_CLUSTERS && uag_policy_rcu(policy))
+@@ -343,0 +318 @@
++	rcu_read_unlock();
+@@ -357,0 +333 @@
++		kfree(pd_capacity_tbl[i].freqs);
+@@ -363,0 +340 @@
++	pd_count = 0;
+@@ -378,28 +355,43 @@
+-static void sched_get_possible_siblings(int cpuid, struct cpumask *cluster_cpus)
+-{
+-	int cpu;
+-	struct cpu_topology *cpu_topo, *cpuid_topo = &cpu_topology[cpuid];
+-
+-	if (cpuid_topo->cluster_id == -1)
+-		return;
+-
+-	for_each_possible_cpu(cpu) {
+-		cpu_topo = &cpu_topology[cpu];
+-
+-		if (cpuid_topo->cluster_id != cpu_topo->cluster_id)
+-			continue;
+-		cpumask_set_cpu(cpu, cluster_cpus);
+-	}
+-}
+-
+-static void cluster_init(void)
+-{
+-	struct cpumask cpus = *cpu_possible_mask;
+-	struct cpumask cluster_cpus;
+-	int i;
+-	for_each_cpu(i, &cpus) {
+-		cpumask_clear(&cluster_cpus);
+-		sched_get_possible_siblings(i, &cluster_cpus);
+-		if (cpumask_empty(&cluster_cpus)) {
+-			WARN(1, "SCHED: Invalid cpu topology!!");
+-			return;
++/* Use the EM domains as published, not the numerical cluster IDs. */
++static int init_capacity_table(void)
++{
++	int i, j;
++
++	for (i = 0; i < pd_count; i++) {
++		struct pd_capacity_info *info = &pd_capacity_tbl[i];
++		int cpu = cpumask_first(&info->cpus);
++		struct em_perf_domain *pd = em_cpu_get(cpu);
++		unsigned long max_cap = arch_scale_cpu_capacity(cpu);
++		struct em_perf_state *table;
++		unsigned int last = info->nr_caps - 1;
++		unsigned long k = 0;
++
++		if (!pd || !max_cap || max_cap > SCHED_CAPACITY_SCALE ||
++		    pd->nr_perf_states != info->nr_caps)
++			return -EINVAL;
++		info->freqs = kcalloc(info->nr_caps, sizeof(*info->freqs), GFP_KERNEL);
++		info->util_opp = kcalloc(max_cap + 1, sizeof(*info->util_opp), GFP_KERNEL);
++		info->util_freq = kcalloc(max_cap + 1, sizeof(*info->util_freq), GFP_KERNEL);
++		if (!info->freqs || !info->util_opp || !info->util_freq)
++			return -ENOMEM;
++
++		rcu_read_lock();
++		table = em_perf_state_from_pd(pd);
++		for (j = 0; j < info->nr_caps; j++)
++			info->freqs[j] = table[j].frequency;
++		rcu_read_unlock();
++
++		if (!info->freqs[last])
++			return -EINVAL;
++		for (j = 0; j < info->nr_caps; j++) {
++			unsigned int freq = info->freqs[j];
++
++			if (!freq || (j && freq <= info->freqs[j - 1]) || freq > info->freqs[last])
++				return -EINVAL;
++			info->caps[j] = mult_frac((unsigned long)freq, max_cap, info->freqs[last]);
++			if (!info->caps[j])
++				return -EINVAL;
++			for (; k <= info->caps[j]; k++) {
++				info->util_opp[k] = j;
++				info->util_freq[k] = freq;
++			}
+@@ -407,140 +399 @@
+-		cpumask_andnot(&cpus, &cpus, &cluster_cpus);
+-		pd_count++;
+-	}
+-	pr_info("cluster_init pd_count:%d\n", pd_count);
+-}
+-static int init_capacity_table(void)
+-{
+-	int i, j, cpu;
+-	int count = 0;
+-	unsigned long cap;
+-	unsigned long end_cap;
+-	long next_cap, k;
+-	struct pd_capacity_info *pd_info;
+-	struct em_perf_domain *pd;
+-	unsigned long *c_cap;
+-
+-	for (i = 0; i < pd_count; i++) {
+-#ifdef CONFIG_OPLUS_SYSTEM_KERNEL_QCOM
+-		struct cpufreq_frequency_table *pos;
+-		struct cpufreq_policy *policy;
+-		int idx;
+-		unsigned long max;
+-		unsigned int *freq;
+-#endif /* CONFIG_OPLUS_SYSTEM_KERNEL_QCOM */
+-
+-		pd_info = &pd_capacity_tbl[i];
+-		cpu = cpumask_first(&pd_info->cpus);
+-		pd = em_cpu_get(cpu);
+-
+-		if (!pd)
+-			goto err;
+-
+-#ifdef CONFIG_ARCH_MEDIATEK
+-		if (i == 0) {
+-			c_cap = cluster0_cap;
+-		} else if (i == 1) {
+-			c_cap = cluster1_cap;
+-		} else if (i == 2) {
+-			c_cap = cluster2_cap;
+-		} else {
+-			pr_info("capacity table init failed with i = %d, pd_count = %d\n", i, pd_count);
+-			goto err;
+-		}
+-#else
+-		c_cap = kcalloc(pd_info->nr_caps, sizeof(unsigned long),
+-							GFP_KERNEL);
+-		freq = kcalloc(pd_info->nr_caps, sizeof(unsigned int),
+-							GFP_KERNEL);
+-
+-		policy = cpufreq_cpu_get(cpu);
+-		if (!policy)
+-			goto err;
+-
+-		max = arch_scale_cpu_capacity(cpu);
+-
+-		cpufreq_for_each_valid_entry_idx(pos, policy->freq_table, idx)
+-			freq[idx] = pos->frequency;
+-
+-		cpufreq_cpu_put(policy);
+-
+-		for (j = 0; j < pd_info->nr_caps; j++)
+-			c_cap[j] = mult_frac(freq[j], max, freq[pd_info->nr_caps - 1]);
+-#endif /* CONFIG_ARCH_MEDIATEK */
+-
+-#ifdef CONFIG_ARCH_MEDIATEK
+-		for (j = 0; j < pd_info->nr_caps; j++) {
+-			cap = c_cap[j];
+-			if (j == pd_info->nr_caps - 1)
+-				next_cap = -1;
+-			else
+-				next_cap = c_cap[j + 1];
+-#else
+-		for (j = pd_info->nr_caps-1; j >= 0; j--) {
+-			cap = c_cap[j];
+-			if (j == 0)
+-				next_cap = -1;
+-			else
+-				next_cap = c_cap[j - 1];
+-#endif /* CONFIG_ARCH_MEDIATEK */
+-
+-			if (cap == 0 || next_cap == 0)
+-				goto err;
+-
+-			pd_info->caps[j] = cap;
+-
+-			if (!pd_info->util_opp) {
+-				pd_info->util_opp = kcalloc(cap + 1, sizeof(unsigned int),
+-										GFP_KERNEL);
+-				if (!pd_info->util_opp)
+-					goto nomem;
+-			}
+-
+-			if (!pd_info->util_freq) {
+-				pd_info->util_freq = kcalloc(cap + 1, sizeof(unsigned int),
+-										GFP_KERNEL);
+-				if (!pd_info->util_freq)
+-					goto nomem;
+-			}
+-
+-
+-			for (k = cap; k > next_cap; k--) {
+-				pd_info->util_opp[k] = j;
+-				pd_info->util_freq[k] =
+-#ifdef CONFIG_ARCH_MEDIATEK
+-					pd->table[pd->nr_perf_states - j - 1].frequency;
+-#else
+-					pd->table[j].frequency;
+-#endif /* CONFIG_ARCH_MEDIATEK */
+-			}
+-
+-			count += 1;
+-		}
+-#ifdef CONFIG_ARCH_MEDIATEK
+-		end_cap = c_cap[j-1];
+-#else
+-		end_cap = c_cap[j+1];
+-#endif /* CONFIG_ARCH_MEDIATEK */
+-		if (end_cap != cap)
+-			goto err;
+-
+-		for_each_cpu(j, &pd_info->cpus) {
+-#ifdef CONFIG_ARCH_MEDIATEK
+-			if (per_cpu(cpu_scale, j) != pd_info->caps[0]) {
+-				pr_info("per_cpu(cpu_scale, %d)=%d, pd_info->caps[0]=%d\n",
+-					j, per_cpu(cpu_scale, j), pd_info->caps[0]);
+-				per_cpu(cpu_scale, j) = pd_info->caps[0];
+-			}
+-#else
+-			if (per_cpu(cpu_scale, j) != pd_info->caps[pd_info->nr_caps - 1]) {
+-				pr_info("per_cpu(cpu_scale, %d)=%d, pd_info->caps[pd_info->nr_caps - 1]=%d\n",
+-					j, per_cpu(cpu_scale, j), pd_info->caps[pd_info->nr_caps - 1]);
+-				per_cpu(cpu_scale, j) = pd_info->caps[pd_info->nr_caps - 1];
+-			}
+-#endif /* CONFIG_ARCH_MEDIATEK */
+-		}
+-	}
+-
+-	if (entry_count != count)
+-		goto err;
+-
++	}
+@@ -548,8 +400,0 @@
+-
+-nomem:
+-	pr_info("allocate util mapping table failed\n");
+-err:
+-	pr_info("count %d does not match entry_count %d\n", count, entry_count);
+-
+-	free_capacity_table();
+-	return -ENOENT;
+@@ -562,0 +408,9 @@
++	pd_count = 0;
++	for_each_possible_cpu(i) {
++		struct em_perf_domain *pd = em_cpu_get(i);
++
++		if (!pd)
++			return -EAGAIN;
++		if (cpumask_first(to_cpumask(pd->cpus)) == i)
++			pd_count++;
++	}
+@@ -570 +424 @@
+-	for (i = 0; i < nr_cpu_ids; i++) {
++	for_each_possible_cpu(i) {
+@@ -582 +436,2 @@
+-		WARN_ON(cur_tbl >= pd_count);
++		if (cur_tbl >= pd_count || !pd->nr_perf_states)
++			goto invalid;
+@@ -595 +449,0 @@
+-		entry_count += nr_caps;
+@@ -600,2 +454,5 @@
+-	return 0;
+-
++	if (cur_tbl == pd_count)
++		return 0;
++invalid:
++	free_capacity_table();
++	return -EINVAL;
+@@ -638 +495,2 @@
+-	.proc_lseek = default_llseek,
++	.proc_lseek = seq_lseek,
++	.proc_release = single_release,
+@@ -640,0 +499,3 @@
++static DEFINE_MUTEX(opp_init_lock);
++static struct proc_dir_entry *capacity_file;
++
+@@ -644,2 +505,2 @@
+-	struct proc_dir_entry *entry;
+-
++
++	mutex_lock(&opp_init_lock);
+@@ -647,2 +508 @@
+-		return ret;
+-	cluster_init();
++		goto out;
+@@ -651,2 +511 @@
+-		return ret;
+-
++		goto out;
+@@ -655,12 +514,6 @@
+-		return ret;
+-
+-	if (dir == NULL)
+-		dir = proc_mkdir("uag", NULL);
+-
+-	if (dir == NULL)
+-		pr_err("mkdir proc/uag failed!\n");
+-
+-	entry = proc_create("pd_capacity_tbl", 0644, dir, &pd_capacity_tbl_ops);
+-	if (!entry)
+-		pr_err("proc/uag/pd_capacity_tbl entry create failed\n");
+-
++		goto free;
++	capacity_file = proc_create("pd_capacity_tbl", 0644, dir, &pd_capacity_tbl_ops);
++	if (!capacity_file) {
++		ret = -ENOMEM;
++		goto free;
++	}
+@@ -668,9 +521,8 @@
+-	if (ret) {
+-		pr_err("register android_vh_arch_set_freq_scale failed\n");
+-	} else {
+-#ifdef CONFIG_ARCH_MEDIATEK
+-		/* using nolinear freq scale instead of amu */
+-		topology_clear_scale_freq_source(SCALE_FREQ_SOURCE_ARCH, cpu_possible_mask);
+-#endif /* CONFIG_ARCH_MEDIATEK */
+-	}
+-
++	if (!ret)
++		goto out;
++	proc_remove(capacity_file);
++	capacity_file = NULL;
++free:
++	free_capacity_table();
++out:
++	mutex_unlock(&opp_init_lock);
+@@ -681,0 +534,5 @@
++	if (!pd_capacity_tbl)
++		return;
++	unregister_trace_android_vh_arch_set_freq_scale(nlopp_arch_set_freq_scale, NULL);
++	tracepoint_synchronize_unregister();
++	proc_remove(capacity_file);
+diff --git a/kernel/oplus_cpu/uad/stall_util_cal.c b/kernel/oplus_cpu/uad/stall_util_cal.c
+--- a/kernel/oplus_cpu/uad/stall_util_cal.c
++++ b/kernel/oplus_cpu/uad/stall_util_cal.c
+@@ -160 +160 @@
+-			capacity = capacity_orig_of(cpu);
++			capacity = arch_scale_cpu_capacity(cpu);
+diff --git a/kernel/oplus_cpu/uad/ua_ioctl/frame_ioctl.c b/kernel/oplus_cpu/uad/ua_ioctl/frame_ioctl.c
+--- a/kernel/oplus_cpu/uad/ua_ioctl/frame_ioctl.c
++++ b/kernel/oplus_cpu/uad/ua_ioctl/frame_ioctl.c
+@@ -569 +569 @@
+-		strlcpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
++		strscpy(opt_str[cnt], token, sizeof(opt_str[cnt]));
+@@ -647 +647 @@
+-	char buffer[4096];
++	char *buffer __free(kfree) = kmalloc(PAGE_SIZE, GFP_KERNEL);
+@@ -650,0 +651,2 @@
++	if (!buffer)
++		return -ENOMEM;
+@@ -652 +654 @@
+-		len += snprintf(buffer + len, sizeof(buffer) - len, "grp_id:%d\n", grp_id);
++		len += scnprintf(buffer + len, PAGE_SIZE - len, "grp_id:%d\n", grp_id);
+@@ -654 +656 @@
+-			len += snprintf(buffer + len, sizeof(buffer) - len, "%s:%d ",
++			len += scnprintf(buffer + len, PAGE_SIZE - len, "%s:%d ",
+@@ -656,3 +658,3 @@
+-		len += snprintf(buffer + len, sizeof(buffer) - len, "\n");
+-	}
+-	len += snprintf(buffer + len, sizeof(buffer) - len, "\n");
++		len += scnprintf(buffer + len, PAGE_SIZE - len, "\n");
++	}
++	len += scnprintf(buffer + len, PAGE_SIZE - len, "\n");
+diff --git a/kernel/oplus_cpu/uad/ua_ioctl/touch_ioctl.c b/kernel/oplus_cpu/uad/ua_ioctl/touch_ioctl.c
+--- a/kernel/oplus_cpu/uad/ua_ioctl/touch_ioctl.c
++++ b/kernel/oplus_cpu/uad/ua_ioctl/touch_ioctl.c
+@@ -15,0 +16 @@
++#include "touch_ioctl.h"
+diff --git a/kernel/oplus_cpu/uad/ua_ioctl/ua_ioctl_common.c b/kernel/oplus_cpu/uad/ua_ioctl/ua_ioctl_common.c
+--- a/kernel/oplus_cpu/uad/ua_ioctl/ua_ioctl_common.c
++++ b/kernel/oplus_cpu/uad/ua_ioctl/ua_ioctl_common.c
+@@ -177,0 +178 @@
++MODULE_DESCRIPTION("Oplus userspace frame and touch controls");
+diff --git a/kernel/oplus_cpu/uad/uag_trace.h b/kernel/oplus_cpu/uad/uag_trace.h
+--- a/kernel/oplus_cpu/uad/uag_trace.h
++++ b/kernel/oplus_cpu/uad/uag_trace.h
+@@ -300 +300 @@
+-	    TP_printk("soft_freq = %u raw_soft_util=%u soft_util=%u ua_util=%u raw_util=%u break_freq_margin=%u util=%u",
++	    TP_printk("soft_freq = %lu raw_soft_util=%lu soft_util=%lu ua_util=%lu raw_util=%lu break_freq_margin=%u util=%lu",
+@@ -321 +321 @@
+-	    TP_printk("first_cpu = %u soft_freq=%u soft_util=%u",
++	    TP_printk("first_cpu = %u soft_freq=%u soft_util=%lu",

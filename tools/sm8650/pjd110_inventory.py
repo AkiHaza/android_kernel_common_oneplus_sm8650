@@ -174,6 +174,10 @@ def ddk_selection(deps, candidates):
     from core_modules import ddk_names
     expect = {"sched-walt.ko", "gunyah_qcom.ko", "ufs_qcom.ko", "oplus_bsp_sched_assist.ko",
               "oplus_bsp_frame_boost.ko", "oplus_bsp_eas_opt.ko"}
+    if len(candidates) > len(expect):
+        from waffle_sched import EXTRA
+        expect.update(n + ".ko" for n in EXTRA)
+        require(len(deps) == 100, "extended CPU candidates require waffle_power")
     require(set(candidates) == expect, "review isolated Kbuild outputs")
     for power in (False, True):
         names = ddk_names(power)
@@ -193,6 +197,9 @@ def compare_build(args, tmp, report, order, hard, graph):
     if power:
         from power_checks import compare_stock
         compare_stock(tmp / "ramdisk0", built)
+    if len(candidates) > 6:
+        import waffle_sched
+        waffle_sched.compare_stock(tmp / "ramdisk0", candidates)
     matched = hard & built.keys()
     needed = closure(matched, deps)
     require(len(ddk.keys() & hard) == (74 if power else 54) and candidates.keys() <= hard
