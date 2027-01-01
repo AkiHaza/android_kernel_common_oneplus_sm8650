@@ -62,3 +62,13 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 | [58b01893b](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/58b01893b660cc90467bf398398a0b064444cf43) | 扩展依赖图和配置检查，对照原厂引脚表及基础 DTS |
 
 [构建及复核](sm8650/platform.md)新增 7 个模块，一次增量通过。累计 1 次内核全编、4 次增量。21 个模块的 902 条导入 CRC 匹配，8 个单元测试通过，隔离 depmod 无诊断。EX01 的 144 个早期模块中有 15 个同名。下一步审查 WALT、一加调度扩展及 UFS 启动依赖。国行实际 DT overlay、休眠、VM 重启与共享回收仍需验证。未操作手机、未生成可刷镜像、未使用子代理。
+
+## 2027-01-01 · UFS PHY、sched-penalty 和 kCFI
+
+| 提交 | 改动和审阅重点 |
+|---|---|
+| [e02e0ca4c](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/e02e0ca4c590f86ccba64bd5915b2f75d5c18e00) | 接入 UFS 通用 PHY 和 Pineapple QMP，恢复双通道原厂标定、均衡和常开电源行为 |
+| [27132c1a3](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/27132c1a3f6a6e17ad295a8af16da0244d7a47a1) | 适配一加 sched-penalty 的控制接口、跨 CPU 计时和受限钩子生命周期 |
+| [2d6e9b7eb](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/2d6e9b7ebf0b11beade97710358179c78ba5ac85) | 增加 24 模块检查、原厂 UFS 对照和实际二进制间的 kCFI 类型检查 |
+
+[本批说明](sm8650/early-phy-sched.md)含复现命令。一次增量通过，累计一次内核全编、五次模块增量。995 条导入 CRC 和 11 处选定的 kCFI 类型匹配。14 个单元测试通过，隔离 depmod 无诊断。24 个模块均未签名。EX01 同名早期模块 18/144。WALT 和 msm_performance 两个软依赖、UFS 主机及国行实装仍待核实。下一步先核 WALT 的动态任务空间和一加调度扩展。未操作手机、未制作可刷镜像、未使用子代理。
