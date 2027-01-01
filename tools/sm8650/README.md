@@ -31,3 +31,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [一加 12 早期模块](../../docs/sm8650/early-phy-sched.md)的 `pineapple_early` 目标合并 24 个模块，包括两个 UFS PHY 和 sched-penalty。使用 `verify_gunyah.py --early`、`check_pineapple.py --ufs` 和 `check_callbacks.py` 核对依赖、原厂标定与选定的 kCFI 调用。WALT 主模块和 UFS 主控制器尚未接入。
 
 [WALT 与一加 Frame Boost 预检](../../docs/sm8650/walt-probe.md)使用已有的 4 KiB 构建缓存和固定的本地参考源码。脚本只生成临时位码，检查布局和静态依赖。两个 probe 补丁不参与 DDK 构建。
+
+[四组调度联合预检](../../docs/sm8650/sched-probe.md)用 `sched_probe.py` 交叉检查实际位码导出和现有 symvers。加 `--require-kmi` 时，缺少内核导出会以非零状态结束。另用 `check_sched_cases.py` 运行主机边界测试。

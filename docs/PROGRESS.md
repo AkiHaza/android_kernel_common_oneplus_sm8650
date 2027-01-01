@@ -79,3 +79,16 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 - [e17b0ef36](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/e17b0ef3672f82cf0278dc1e74d23aadacf6d6aa) 补入 6 个一加 Frame Boost 对象，跟踪到 Sched Assist 和 EAS 的提供方。
 
 [预检记录](sm8650/walt-probe.md)包含 32 个源文件的 LLVM 位码结果、依赖和剩余适配。Sched Assist 的计时钩子及 EAS 的容量共享仍阻塞。两组候选未链接、未计入 24 个模块。没有新增 Kleaf 构建，未使用子代理，未操作设备。下一步先核对可写 ticks、EEVDF 和有效容量，再安排联合增量。
+
+## 2027-01-01 · 一加调度联合预检
+
+| 提交 | 改动和审阅重点 |
+|---|---|
+| [ff417f721](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/ff417f721ecf015743a4af7ea2d42f857692ee97) | 检查 LLVM 位码中的实际导出标记 |
+| [0a56d68f1](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/0a56d68f16b0c86607df5faab7dd4b451578729d) | 补齐 Sched Assist 条件对象，在隔离的 ACK 副本测试 ticks 写回 |
+| [c2f7fddc2](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/c2f7fddc2b0594d6d0e14a1ea34f86ea5847c7dc) | 合并 EAS 与 WALT 的容量计算，核对四组模块的导入和提供者 |
+| [fe0a9e3d5](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/fe0a9e3d509f502418a959610f22561cdec6f378) | 区分同步唤醒与首次入队，修正容量下限 |
+| [eb7fc3192](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/eb7fc3192ba2ba0eaeb03be75dc4c649b3498335) | WALT 注册前核实每个任务实际获得的尾部空间 |
+| [0afb98248](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/0afb9824891d79d0ba2b0df48681f59437f53d9d) | 从补丁后源码提取函数，用主机 UBSan 验证边界和记账路径 |
+
+[联合结果和复现步骤](sm8650/sched-probe.md)覆盖 49 个厂商源文件和 3 个 ACK 临时编译单元。23 条跨候选引用找到位码导出，严格检查仍有 5 条引用缺少 4 个 GKI 符号。21 个单元测试和主机用例通过。既有 24 个模块的 995 条导入 CRC、11 处选定的 kCFI 调用及归档哈希复核通过。未重编内核，未放宽 KMI，未使用子代理，未操作设备。下一步核查 UFS 主机及一加存储扩展并汇总 KMI 缺口。
