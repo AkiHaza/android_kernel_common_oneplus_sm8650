@@ -447,7 +447,7 @@ diff --git a/sched_assist/sa_fair.c b/sched_assist/sa_fair.c
 +	u64 floor, delta;
 +
 +	if (entity_is_task(se) || (se->my_q && se->my_q->idle > 0) ||
-+	    !(flags & ENQUEUE_WAKEUP) || (flags & ENQUEUE_INITIAL) ||
++	    !(flags & ENQUEUE_WAKEUP) ||
 +	    se->sched_delayed || se->rel_deadline)
 +		return;
 +

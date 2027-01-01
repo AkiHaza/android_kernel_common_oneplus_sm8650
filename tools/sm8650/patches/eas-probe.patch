@@ -406,7 +406,7 @@ diff --git a/eas_opt/oplus_cap.c b/eas_opt/oplus_cap.c
 +
 +	if (!READ_ONCE(sa_adjust_group_enable) || cluster_id >= OPLUS_CLUSTERS ||
 +	    !oplus_entity_is_task(se) || !(flags & ENQUEUE_WAKEUP) ||
-+	    (flags & ENQUEUE_INITIAL) || se->sched_delayed || se->rel_deadline)
++	    se->sched_delayed || se->rel_deadline)
 @@ -821,2 +725,2 @@
 -
 -	if (!oplus_entity_is_task(se) || initial)
@@ -465,9 +465,11 @@ diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
 +#include <kernel/sched/pelt.h>
 +#include <kernel/oplus_cpu/sched/eas_opt/oplus_cap.h>
 +#include <kernel/oplus_cpu/sched/sched_assist/sa_capacity.h>
-@@ -4556 +4559 @@
+@@ -4556,2 +4559,2 @@
 -	unsigned long thermal_pressure = arch_scale_hw_pressure(cpu);
+-	unsigned long thermal_cap, old;
 +	unsigned long thermal_pressure = max(arch_scale_hw_pressure(cpu), cpufreq_get_pressure(cpu));
++	unsigned long thermal_cap, old, scaled;
 @@ -4570 +4573,2 @@
 -	thermal_cap = fmax_capacity - thermal_pressure;
 +	thermal_pressure = max_t(unsigned long, thermal_pressure, hw_load_avg(cpu_rq(cpu)));
@@ -475,17 +477,20 @@ diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
 @@ -4574 +4578 @@
 -	if (cluster->walt_internal_freq_limit != cluster->max_possible_freq)
 +	if (cluster->max_possible_freq && cluster->walt_internal_freq_limit != cluster->max_possible_freq)
-@@ -4580 +4584,2 @@
+@@ -4580 +4584,4 @@
 -	wrq->cpu_capacity_orig = min(fmax_capacity, thermal_cap);
-+	WRITE_ONCE(wrq->cpu_capacity_orig, oplus_scale_capacity(cpu, min(fmax_capacity, thermal_cap)));
-+	sa_set_cpu_capacity(cpu, wrq->cpu_capacity_orig);
-@@ -4583 +4588,2 @@
++	scaled = oplus_scale_capacity(cpu, min(fmax_capacity, thermal_cap));
++	scaled = max(scaled, 1UL);
++	WRITE_ONCE(wrq->cpu_capacity_orig, scaled);
++	sa_set_cpu_capacity(cpu, scaled);
+@@ -4583,2 +4590,4 @@
 -	if (old != wrq->cpu_capacity_orig)
-+	if (old != wrq->cpu_capacity_orig) {
-+		oplus_cap_systrace_c(cpu, wrq->cpu_capacity_orig, min(fmax_capacity, thermal_cap));
-@@ -4584,0 +4591 @@
+-		trace_update_cpu_capacity(cpu, fmax_capacity, wrq->cpu_capacity_orig);
++	if (old != scaled) {
++		oplus_cap_systrace_c(cpu, scaled, min(fmax_capacity, thermal_cap));
++		trace_update_cpu_capacity(cpu, fmax_capacity, scaled);
 +	}
-@@ -4594 +4601,9 @@
+@@ -4594 +4603,9 @@
 -	unsigned long rt_pressure = arch_scale_cpu_capacity(cpu) - *capacity;
 +	unsigned long base = arch_scale_cpu_capacity(cpu);
 +	unsigned long pressure, rt_pressure, scaled;
@@ -496,7 +501,7 @@ diff --git a/kernel/sched/walt/walt.c b/kernel/sched/walt/walt.c
 +	pressure = max_t(unsigned long, hw_load_avg(cpu_rq(cpu)), cpufreq_get_pressure(cpu));
 +	base -= min(base, pressure);
 +	rt_pressure = base - min(base, *capacity);
-@@ -4598 +4613,2 @@
+@@ -4598 +4615,2 @@
 -	*capacity = max((int)(capacity_orig_of(cpu) - rt_pressure), 0);
 +	scaled = capacity_orig_of(cpu);
 +	*capacity = scaled > rt_pressure ? scaled - rt_pressure : 1;
