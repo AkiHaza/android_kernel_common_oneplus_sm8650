@@ -47,7 +47,7 @@
 
 原厂 636 个模块中，旧 fmax_cap 和 uaggov_disabled 只见 UAG 引用，本批 UAG 已迁移接口。旧 register_walt_ops 和 register_hmbird_sched_ops 仍有 oplus_bsp_sched_ext 消费。get_targetload 与 test_task_is_hmbird 未发现直接消费者。ACK 已有 sched_ext 不能证明一加扩展兼容。
 
-软依赖 msm_performance 未计入 100 项。新版源在当前配置下缺少原厂 cpucp_plh_init，原厂模块中未见它的直接导入，24 个组合也未发现启用的 qcom,scmi_plh 节点。旧驱动还会使用 QCOM SCMI 厂商协议，msm_kgsl 引用 msm_perf_events_update，须继续审查 PLH 协议和图形事件。qcom_tlmm_vm_irqchip 仍待核对。
+后续的[第 16 批](waffle-performance.md)已单独接入 msm_performance，仍保留本页的 100 项基线。新版源在当前配置下缺少原厂 cpucp_plh_init，原厂模块中未见它的直接导入，24 个组合也未发现启用的 qcom,scmi_plh 节点。旧驱动还会使用 QCOM SCMI 厂商协议，msm_kgsl 引用 msm_perf_events_update，须继续审查 PLH 协议和图形事件。qcom_tlmm_vm_irqchip 仍待核对。
 
 **仍需正式 ABI 评审。** 10 项额外核心导出沿用隔离候选。未签名模块没有真机加载证据。需验证任务尾部、钩子注册、并发与锁、频率和温控、签名、SELinux、UFS 硬件密钥、开机与日用稳定性。不得用原厂 6.1 模块补齐。
 
