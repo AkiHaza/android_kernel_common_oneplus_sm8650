@@ -41,3 +41,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [完整 UFS 主控和硬件加密预检](../../docs/sm8650/ufs-probe.md#完整主控和硬件加密)用 `ufs_host_probe.py --cases` 编译并链接六个主控对象的 LLVM 位码，检查 QTI、HWKM、TME、诊断依赖与 12 处 kCFI 调用。加 `--require-kmi` 检查全部缺口。主控本身尚未进入 DDK。
 
 [存储依赖和板级模块](../../docs/sm8650/storage.md)使用已有 GKI 及 `pineapple_early` 配置，先运行 `storage_ddk.py`，再分析 `pineapple_storage` 联合目标。已构建的 40 个模块用 `verify_gunyah.py --storage` 与 `check_callbacks.py --storage` 复核。时钟和完整互连的候选检查包含在 `ufs_host_probe.py --cases` 中。
+
+[一加 12 SMMU 和 fastmap](../../docs/sm8650/iommu.md)以已有的存储配置为输入。用 `iommu_probe.py --cases` 做设备树、位码和主机测试，`iommu_ddk.py` 准备四个新目标。合并目标 `pineapple_iommu` 包含 44 个模块。用 `verify_gunyah.py --iommu` 和 `check_callbacks.py --iommu` 检查实际产物。

@@ -133,3 +133,9 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 [5b29d98c5](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/5b29d98c59288a19a937cd31988ccbab5b5fe941) 增加 16 个实际 DDK 目标。[构建记录和复现方法](sm8650/storage.md)列出 build07 因私有头失败的目标、build08 修复及正式源码路径复查。累计一次 GKI 全编、七次模块增量请求。40 个未签名模块核对 1,386 条导入 CRC、139 条跨模块引用、394 个导出和 25 处选定的 kCFI 调用，隔离 depmod 无诊断。42 个单元测试通过。归档核验 117 个文件和原内核两个二进制。
 
 完整 UFS 主控仍为位码，289/291 条导入找到来源。严格模式拒绝两个缺失的 UFS 核心接口和 minidump 间接依赖。已调查子系统仍缺八个不同的 GKI 导出。未修改 KMI 或重编内核，未使用子代理，未操作手机。下一步查一加设备树覆盖关系、SMMU、fastmap 地址池和 MSI 保留区。
+
+## 2027-01-01 · 一加 12 IOMMU 与 SMMUv2
+
+[dfc64ec3b](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/dfc64ec3b6eae48f280e7ac14708ff4bd7860048) 保留原厂 UFS 的 fastmap 地址池和 MSI 预留，接入四个模块。[适配说明和复现方法](sm8650/iommu.md)记录 6 个 waffle 入口、31 个设备树文件、12 个源文件和主机边界测试。build09 一次增量通过。累计一次 GKI 全编、八次模块增量请求。44 个未签名模块、1,717 条导入 CRC、153 条交叉引用、423 个导出、29 处选定的 kCFI 调用和 51 个单元测试通过。隔离 depmod 无诊断。原 40 个模块逐一比对一致，本批归档的 122 个文件及相邻内核二进制校验通过。
+
+仍在 M1。八个待处理内核导出保持不变。未改 ACK、KMI 清单和启动参数，未操作设备或使用子代理。实装覆盖文件、DMA、可信加载、开机和加密存储均未验证。下一步继续核对时钟、完整互连与 IPC 日志、minidump 和 WALT 的依赖，合并确需内核侧修改的部分后再安排构建。
