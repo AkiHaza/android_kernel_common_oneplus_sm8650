@@ -1,5 +1,7 @@
 # 一加 12 存储依赖与板级模块
 
+[后续诊断、时钟与互连构建](fabric.md)已把本批涉及的时钟和 IPC 提供方纳入实际模块检查。下文为 40 个模块阶段的历史记录。
+
 本批以 PJD110 和 4 KiB ACK 6.18.70 为目标。[实现提交](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/5b29d98c59288a19a937cd31988ccbab5b5fe941)包含 DDK 目标、最小源码准备步骤、依赖和回调检查。沿用[早期 24 个目标](early-phy-sched.md)。未生成 UFS 主控模块、启动镜像或签名，未验证实机。
 
 ## 本批实际构建的 16 个模块

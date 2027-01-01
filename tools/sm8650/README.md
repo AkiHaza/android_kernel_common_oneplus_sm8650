@@ -43,3 +43,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [存储依赖和板级模块](../../docs/sm8650/storage.md)使用已有 GKI 及 `pineapple_early` 配置，先运行 `storage_ddk.py`，再分析 `pineapple_storage` 联合目标。已构建的 40 个模块用 `verify_gunyah.py --storage` 与 `check_callbacks.py --storage` 复核。时钟和完整互连的候选检查包含在 `ufs_host_probe.py --cases` 中。
 
 [一加 12 SMMU 和 fastmap](../../docs/sm8650/iommu.md)以已有的存储配置为输入。用 `iommu_probe.py --cases` 做设备树、位码和主机测试，`iommu_ddk.py` 准备四个新目标。合并目标 `pineapple_iommu` 包含 44 个模块。用 `verify_gunyah.py --iommu` 和 `check_callbacks.py --iommu` 检查实际产物。
+
+[诊断、RPMh、互连和时钟](../../docs/sm8650/fabric.md)用 `fabric_ddk.py` 准备 18 个目标。合并目标 `pineapple_fabric` 包含 62 个模块。使用 `verify_gunyah.py --fabric` 和 `check_callbacks.py --fabric` 复查实际产物。`ufs_link_probe.py --require-kmi` 只接受已构建的提供方，当前预期缺三个符号。`kmi_review.py` 在临时目录验证清单配对，不修改正式 ABI。

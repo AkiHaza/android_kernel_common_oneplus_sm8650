@@ -139,3 +139,16 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 [dfc64ec3b](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/dfc64ec3b6eae48f280e7ac14708ff4bd7860048) 保留原厂 UFS 的 fastmap 地址池和 MSI 预留，接入四个模块。[适配说明和复现方法](sm8650/iommu.md)记录 6 个 waffle 入口、31 个设备树文件、12 个源文件和主机边界测试。build09 一次增量通过。累计一次 GKI 全编、八次模块增量请求。44 个未签名模块、1,717 条导入 CRC、153 条交叉引用、423 个导出、29 处选定的 kCFI 调用和 51 个单元测试通过。隔离 depmod 无诊断。原 40 个模块逐一比对一致，本批归档的 122 个文件及相邻内核二进制校验通过。
 
 仍在 M1。八个待处理内核导出保持不变。未改 ACK、KMI 清单和启动参数，未操作设备或使用子代理。实装覆盖文件、DMA、可信加载、开机和加密存储均未验证。下一步继续核对时钟、完整互连与 IPC 日志、minidump 和 WALT 的依赖，合并确需内核侧修改的部分后再安排构建。
+
+## 2027-01-01 · 诊断、RPMh、互连和时钟
+
+| 提交 | 实际范围 |
+|---|---|
+| [f36a9cd0b](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/f36a9cd0b6da6fe728dc90b0e9478c76897a7772) | WALT 初始化后发布任务时间戳，minidump 使用原始 ACK 任务头，补入内核任务栈诊断 |
+| [f8a613341](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/f8a6133418b33eeb77c9a999df9ec91cc279b7cd) | 新增 18 个 DDK 目标和实际模块验证 |
+| [a8ccc3951](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/a8ccc39510e820985f68c6e539e0cda2a8ea8c43) | UFS 主控单独对照已产出的内核和模块符号，复核调用原型 |
+| [c91c3e5c1](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/c91c3e5c12cf68f9e08bb860418ca287e5042a2c) | 临时复核严格 KMI 清单及两个跟踪点的配对要求 |
+
+[完整结果与复现](sm8650/fabric.md)记录 build10 一次增量通过，累计一次 GKI 全编、九次模块增量请求。62 个未签名模块、2,501 条导入 CRC、273 条跨模块引用、641 个导出、52 处实际 kCFI 间接调用和 58 个单元测试通过。隔离 depmod 无诊断。原 44 个模块与内核三份产物不变。正式路径重新分析执行 0 个动作。归档的 167 个文件和相邻的两个内核二进制均校验通过。
+
+仍在 M1。仅使用已构建提供方时，UFS 主控的 288/291 条导入能解析。sched_set_boost 等待完整 WALT，另外两项是 UFS 核心接口。已检查范围有 8 个直接内核导出缺口，Kleaf 清单复核还需两个配对迭代器。临时清单验证不代表 ABI 已通过。未更改 ACK、正式 KMI 或启动参数，未操作设备或使用子代理。下一步汇总核心补丁与预期 ABI 差异，核查 WALT 任务空间和剩余早期依赖后再安排内核构建。
