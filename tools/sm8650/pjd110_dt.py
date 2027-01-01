@@ -17,7 +17,7 @@ def cells(data):
     return struct.unpack(f">{len(data) // 4}I", data)
 
 
-def props(data):
+def props(data, *, complete=False):
     """Read properties by full path. Keep tuples of cells and string lists as bytes."""
     magic, total, pos, st, _, _, _, _, ns, length = cells(data[:40])
     end = pos + length
@@ -41,7 +41,7 @@ def props(data):
             require(parts and pos + size <= end and offset < ns, "invalid FDT property")
             name = data[st + offset:data.index(0, st + offset, st + ns)].decode()
             path = "/".join(parts) or "/"
-            if path in ("/", "/chosen", UFS, PHY):
+            if complete or path in ("/", "/chosen", UFS, PHY):
                 node = result.setdefault(path, {})
                 require(name not in node, f"duplicate {path}/{name}")
                 node[name] = data[pos:pos + size]
@@ -73,6 +73,79 @@ def storage(tree):
             and cells(host["qcom,iommu-dma-addr-pool"]) == (0x1000, 0xfffff000)
             and cells(host["iommus"])[1:] == (0x60, 0)
             and cells(host["msi-parent"])[1:] == (0x60,), "review UFS DMA or MSI routing")
+
+
+def cpu_mailbox(cpucp, scmi, shmem, protocol, log):
+    """CN01 uses the original two unnamed windows. Do not accept a v2 binding here."""
+    require(cpucp["compatible"] == b"qcom,cpucp\0" and "reg-names" not in cpucp and
+            cells(cpucp["reg"]) == (0x17400000, 0x10, 0x17d90000, 0x2000) and
+            cells(cpucp["#mbox-cells"]) == (1,), "review CPUCP register order")
+    channel, = cells(cpucp["phandle"])
+    require("arm,max-msg-size" not in scmi and cells(scmi["mboxes"]) == (channel, 0)
+            and scmi["mbox-names"] == b"tx\0"
+            and cells(log["mboxes"]) == (channel, 1) and cells(protocol["reg"]) == (0x80,)
+            and scmi["shmem"] == shmem["phandle"]
+            and cells(shmem["reg"]) == (0, 0x17d09400, 0, 0x400), "review CPUCP SCMI transport")
+
+
+def power(tree):
+    """Review enabled controllers, physical resources and cross-node references."""
+    def enabled(path):
+        while path:
+            if tree.get(path, {}).get("status", b"okay\0") not in (b"ok\0", b"okay\0"):
+                return False
+            path = path.rpartition("/")[0]
+        return True
+
+    nodes = {path: n for path, n in tree.items() if enabled(path)}
+    counts = Counter(s for n in nodes.values() for s in n.get("compatible", b"").split(b"\0"))
+    expected = {
+        b"qcom,pdc": 1, b"qcom,spmi-pmic-arb": 1, b"qcom,cpucp": 1, b"arm,scmi": 1,
+        b"qcom,rpmh-vrm-regulator": 61, b"qcom,rpmh-arc-regulator": 11, b"qcom,stub-regulator": 0,
+        b"qcom,spmi-pmic": 23, b"qcom,i2c-pmic": 3, b"qcom,spmi-sdam": 14,
+        b"qcom,pmk8350-rtc": 1, b"qcom,qpnp-power-on": 1, b"qcom,pmic-pon-log": 1,
+        b"qcom,reboot-reason": 1, b"qcom,qmp-mbox": 2, b"qcom,aoss-qmp": 1,
+        b"qcom,llcc-pmu-ver2": 1, b"qcom,pmu": 1, b"qcom,dcvs": 1,
+        b"qcom,dcvs-fp": 1, b"qcom,dcvs-hw": 4, b"qcom,dcvs-path": 6,
+    }
+    changed = {s: counts[s] for s in expected if counts[s] != expected[s]}
+    require(not changed, f"review enabled power nodes: {changed}")
+    cpu_mailbox(nodes["/soc/qcom,cpucp@17400000"], nodes["/soc/qcom,scmi"],
+                nodes["/soc/mmio-sram@17D09400/scmi-shmem@0"], nodes["/soc/qcom,scmi/protocol@80"],
+                nodes["/soc/qcom,cpucp_log@d8140000"])
+    pdc = nodes["/soc/interrupt-controller@b220000"]
+    bus = "/soc/qcom,spmi@c42d000"
+    arb = nodes[bus]
+    require(cells(pdc["qcom,pdc-ranges"]) == (0, 480, 94, 94, 609, 31, 125, 63, 1,
+                                             126, 716, 12, 138, 251, 5, 143, 244, 4)
+            and cells(arb["interrupts-extended"]) == (*cells(pdc["phandle"]), 1, 4)
+            and arb["interrupt-names"] == b"periph_irq\0"
+            and arb["reg-names"] == b"cnfg\0core\0chnls\0obsrvr\0intr\0"
+            and cells(arb["qcom,ee"]) == cells(arb["qcom,channel"]) == (0,), "review PDC / SPMI")
+    pmk = bus + "/qcom,pmk8550@0/"
+    restart = nodes[pmk + "sdam@7100/restart@48"]
+    reboot = nodes["/soc/reboot_reason"]
+    require(reboot["nvmem-cells"] == restart["phandle"] and reboot["nvmem-cell-names"] == b"restart_reason\0"
+            and cells(restart["reg"]) == (0x48, 1) and cells(restart["bits"]) == (1, 7)
+            and "qcom,system-reset" in nodes[pmk + "pon_pbs@800"]
+            and cells(nodes[pmk + "rtc@6100"]["reg"]) == (0x6100, 0x6200), "review reset or RTC")
+    log = nodes["/soc/pmic-pon-log"]
+    require(log["nvmem-names"] == b"pon_log0\0pon_log1\0" and log["nvmem"] ==
+            nodes[pmk + "sdam@7400"]["phandle"] + nodes[pmk + "sdam@7500"]["phandle"], "PON log SDAM")
+    ipcc = cells(nodes["/soc/qcom,ipcc@406000"]["phandle"])
+    aoss = nodes["/soc/power-controller@c300000"]
+    require(cells(aoss["mboxes"]) == (*ipcc, 0, 0) and nodes["/soc/qcom,qmp-aop"]["qcom,qmp"] ==
+            aoss["phandle"] and cells(nodes["/soc/qcom,qmp-tme"]["mboxes"]) == (*ipcc, 23, 0),
+            "review IPCC / AOSS / TME mailboxes")
+    llcc, pmu = nodes["/soc/llcc-pmu@24095000"], nodes["/soc/qcom,pmu"]
+    require(llcc["reg-names"] == b"lagg-base\0" and cells(llcc["reg"]) == (0x24095000, 0x300)
+            and pmu["reg-names"] == b"pmu-base\0" and cells(pmu["reg"]) == (0x17d09880, 0x380),
+            "review LLCC and CPUCP PMU windows")
+    voter = nodes["/soc/rsc@17a00000/drv@2/qcom,dcvs-fp"]
+    for hw in ("llcc", "ddr"):
+        path = nodes[f"/soc/qcom,dcvs/{hw}/fp"]
+        require(path["qcom,fp-voter"] == voter["phandle"] and cells(path["qcom,dcvs-path-type"]) == (1,),
+                f"review {hw} fast path")
 
 
 def review(trees, table, tmp, tools, report):
@@ -107,7 +180,9 @@ def review(trees, table, tmp, tools, report):
             base = bases[pair]
             subprocess.run([tools / "ufdt_apply_overlay", base, overlay, merged],
                            check=True, stdout=subprocess.DEVNULL)
-            storage(props(merged.read_bytes()))
+            tree = props(merged.read_bytes(), complete=True)
+            storage(tree)
+            power(tree)
             merged.unlink()
             combinations[(project, hw, *pair)] += 1
             rows.append(f"{i}\t{project}\t{','.join(map(str, hw))}\t{pair[0]}\t{pair[1]}\t{base.stem[5:]}")
@@ -116,3 +191,4 @@ def review(trees, table, tmp, tools, report):
     require(combinations == expected, "incomplete SoC/revision coverage")
     (report / "pjd110-dt.tsv").write_text("\n".join(rows) + "\n")
     print("8 base DTBs, 12 overlays, 24 matching merges. UFS/PHY, ICE windows, fastmap and MSI checked.")
+    print("PDC, CPUCP, SCMI, QMP, SPMI, RTC, PON, RPMh and DCVS topology checked.")

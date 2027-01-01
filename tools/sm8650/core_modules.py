@@ -44,8 +44,17 @@ def btf_base(args, out, cache, tools, elf):
     return headers, pahole
 
 
-def write_kbuild(args, tmp, cache, files):
+def ddk_names(power=False):
     from ufs_link_probe import EARLY, FABRIC, IOMMU, PLATFORM, SOURCES, STORAGE
+    names = [*SOURCES, *PLATFORM, *EARLY, *STORAGE, *IOMMU, *FABRIC]
+    if power:
+        from power_ddk import SOURCES as additional
+        names.extend(additional)
+    require(len(names) == len(set(names)), "duplicate DDK module names")
+    return names
+
+
+def write_kbuild(args, tmp, cache, files):
     sc, host = tmp / "scheduler", tmp / "host"
     device = args.bin / "device/oneplus/sm8650"
     pkg = args.root / "device/oneplus/sm8650"
@@ -66,7 +75,7 @@ def write_kbuild(args, tmp, cache, files):
     after = [sc, sc / "include", sc / sched.WALT, args.root / "common", soc / "include",
              soc / "arch/arm64/include", soc]
     symbols = [device / n / (n + "_Module.symvers") for n in
-               (*SOURCES, *PLATFORM, *EARLY, *STORAGE, *IOMMU, *FABRIC)]
+               ddk_names(getattr(args, "power", False))]
     lines = ["NOSTDINC_FLAGS += " + " ".join("-I" + str(d) for d in before),
              "ccflags-y += " + " ".join("-I" + str(d) for d in after),
              "KBUILD_EXTRA_SYMBOLS := " + " ".join(map(str, symbols))]
@@ -134,11 +143,10 @@ def check_protection(text, raw, references, exports):
 def check_modules(args, tmp, report):
     from graphlib import TopologicalSorter
     from core_probe import kmi
-    from ufs_link_probe import EARLY, FABRIC, IOMMU, PLATFORM, SOURCES, STORAGE
     from verify_gunyah import compare_imports, crc_table, normalize, register
 
     new = {"sched-walt", sched.SA, sched.FB, sched.EAS, "gunyah_qcom", "ufs_qcom"}
-    existing = [*SOURCES, *PLATFORM, *EARLY, *STORAGE, *IOMMU, *FABRIC]
+    existing = ddk_names(getattr(args, "power", False))
     device = args.bin / "device/oneplus/sm8650"
     mods = tmp / "modules"
     require({p.stem for p in mods.glob("*.ko")} == new, "incomplete Kbuild output")

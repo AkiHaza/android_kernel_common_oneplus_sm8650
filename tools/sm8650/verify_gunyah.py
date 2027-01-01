@@ -119,8 +119,10 @@ def read_module(path, package, sources, release, scm, providers):
     require(crc_table(symvers) == exports, f"{name}: export CRCs differ from module symvers")
     expected = set()
     for source in sources:
-        expected.update(re.findall(r"^EXPORT_SYMBOL(?:_GPL)?\((\w+)\);",
-                                   (package / source).read_text(), re.M))
+        text = (package / source).read_text()
+        expected.update(re.findall(r"^EXPORT_SYMBOL(?:_GPL)?\((\w+)\);", text, re.M))
+        for event in re.findall(r"^EXPORT_TRACEPOINT_SYMBOL(?:_GPL)?\((\w+)\);", text, re.M):
+            expected.update(prefix + event for prefix in ("__tracepoint_", "__traceiter_", "__SCK__tp_func_"))
     if name == "qcom_scm":
         # CONFIG_QCOM_QSEECOM depends on QCOM_SCM=y. This target has SCM=m.
         expected -= {"qcom_scm_qseecom_app_get_id", "qcom_scm_qseecom_app_send"}
@@ -184,7 +186,10 @@ def main():
     group.add_argument("--storage", action="store_true", help="check pineapple_storage")
     group.add_argument("--iommu", action="store_true", help="check pineapple_iommu")
     group.add_argument("--fabric", action="store_true", help="check pineapple_fabric")
+    group.add_argument("--power", action="store_true", help="check waffle_power")
     args = parser.parse_args()
+    if args.power:
+        args.fabric = True
     if args.fabric:
         args.iommu = True
     if args.iommu:
@@ -269,6 +274,11 @@ def main():
         settings = set((device / "pineapple_fabric_config/out_dir/.config").read_text().splitlines())
         requested = set((HERE / "ddk/fabric_defconfig").read_text().splitlines())
         check_fabric_config(current, settings, requested | DEFAULTS)
+    if args.power:
+        from power_ddk import SOURCES as power
+        from power_checks import check_config, check_edges
+        targets.update({name: ["power/" + str(src) for src in paths] for name, paths in power.items()})
+        check_config(settings, set((device / "pineapple_power_config/out_dir/.config").read_text().splitlines()))
     providers = {}
     for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
         value, symbol, owner, *_ = row.split()
@@ -309,6 +319,8 @@ def main():
         check_fabric_edges(modules, providers)
         namespaces = run("modinfo", "-F", "import_ns", device / "minidump/minidump.ko")
         require(set(namespaces.splitlines()) == {"DMA_BUF", "MINIDUMP"}, "minidump namespace mismatch")
+    if args.power:
+        check_edges(modules, device)
     graph = {}
     matched = external = exported = 0
     for name, (imports, deps, count, signer) in modules.items():

@@ -70,7 +70,10 @@ def main():
     parser.add_argument("--storage", action="store_true", help="also check pineapple_storage")
     parser.add_argument("--iommu", action="store_true", help="also check pineapple_iommu")
     parser.add_argument("--fabric", action="store_true", help="also check pineapple_fabric")
+    parser.add_argument("--power", action="store_true", help="check waffle_power")
     args = parser.parse_args()
+    if args.power:
+        args.fabric = True
     if args.fabric:
         args.iommu = True
     tool = args.root / "prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-objdump"
@@ -146,6 +149,9 @@ def main():
                 ("android_vh_ftrace_format_check", "md_update_trace_fmt"),
                 ("android_vh_ftrace_dump_buffer", "md_dump_trace_buf")):
             compare(tool, kernel, "__traceiter_" + site, device / "minidump/minidump.ko", [fn])
+    if args.power:
+        from power_checks import check_callbacks
+        check_callbacks(tool, kernel, device)
     print("Selected call-site type IDs only. Runtime dispatch and behavior are untested.")
 
 

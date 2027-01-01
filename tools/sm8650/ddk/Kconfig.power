@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+# ACK already defines QCOM_PDC, QCOM_AOSS_QMP, SPMI, PMIC arbiter, RTC and SDAM.
+config QCOM_CPUCP
+	tristate "Qualcomm CPUCP mailbox"
+	depends on ARCH_QCOM && MAILBOX
+
+config QTI_SCMI_VENDOR_PROTOCOL
+	tristate "Qualcomm SCMI protocol 0x80"
+	depends on ARM_SCMI_PROTOCOL && ARM_SCMI_TRANSPORT_MAILBOX && QCOM_CPUCP
+
+config QTI_QCOM_SCMI_CLIENT
+	tristate "Qualcomm SCMI client"
+	depends on QTI_SCMI_VENDOR_PROTOCOL
+
+config QCOM_LLCC_PMU
+	tristate "Qualcomm LLCC PMU"
+	depends on ARCH_QCOM && ARM64 && PERF_EVENTS
+
+config QCOM_PMU_LIB
+	tristate "Qualcomm CPUCP PMU"
+	depends on QCOM_LLCC_PMU && QTI_QCOM_SCMI_CLIENT
+
+config QCOM_DCVS_FP
+	tristate "Qualcomm DDR and LLCC fast path"
+	depends on ARCH_QCOM && QCOM_RPMH && QCOM_COMMAND_DB
+
+config QCOM_DCVS
+	tristate "Qualcomm DCVS"
+	depends on INTERCONNECT && QCOM_DCVS_FP
+
+config REGULATOR_RPMH
+	tristate "Qualcomm legacy RPMh regulator"
+	depends on REGULATOR && QCOM_RPMH && IPC_LOGGING
+	depends on REGULATOR_PROXY_CONSUMER && REGULATOR_DEBUG_CONTROL
+
+config REGMAP_QTI_DEBUGFS
+	tristate "Qualcomm regmap diagnostics"
+	depends on REGMAP && DEBUG_FS
+
+config MFD_I2C_PMIC
+	tristate "Qualcomm I2C PMIC"
+	depends on I2C && OF && REGMAP_I2C && IRQ_DOMAIN && REGMAP_QTI_DEBUGFS
+
+config INPUT_QPNP_POWER_ON
+	tristate "Qualcomm QPNP power-on and reset controller"
+	depends on INPUT && MFD_SPMI_PMIC && REGULATOR
+
+config POWER_RESET_QCOM_REBOOT_REASON
+	tristate "Qualcomm NVMEM restart reason"
+	depends on ARCH_QCOM && POWER_RESET && NVMEM
+
+config QTI_PMIC_PON_LOG
+	tristate "Qualcomm PMIC power-on log"
+	depends on NVMEM && IPC_LOGGING
+
+config MSM_QMP
+	tristate "Qualcomm QMP mailboxes"
+	depends on QCOM_AOSS_QMP && MAILBOX && QCOM_SMEM && IPC_LOGGING

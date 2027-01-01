@@ -1,0 +1,282 @@
+--- a/drivers/firmware/arm_scmi/qcom_scmi_vendor.c
++++ b/drivers/firmware/arm_scmi/qcom_scmi_vendor.c
+@@ -10 +9,0 @@
+-#define	SCMI_MAX_TX_RX_SIZE		128
+@@ -15,0 +15,14 @@
++
++/* A zero RX size selects the transport limit in ACK. Pineapple uses a
++ * 104-byte mailbox payload, even though the shared window is larger.
++ */
++static int qcom_scmi_xfer_init(const struct scmi_protocol_handle *ph, u8 cmd,
++			       const void *buf, size_t size, struct scmi_xfer **t)
++{
++	if (!ph || !ph->xops || (size && !buf))
++		return -EINVAL;
++	if (size > SIZE_MAX - PROTOCOL_PAYLOAD_SIZE)
++		return -ERANGE;
++
++	return ph->xops->xfer_get_init(ph, cmd, size + PROTOCOL_PAYLOAD_SIZE, 0, t);
++}
+@@ -24,4 +37 @@
+-	if (!ph || !ph->xops)
+-		return ret;
+-	ret = ph->xops->xfer_get_init(ph, SET_PARAM, size + PROTOCOL_PAYLOAD_SIZE,
+-			SCMI_MAX_TX_RX_SIZE, &t);
++	ret = qcom_scmi_xfer_init(ph, SET_PARAM, buf, size, &t);
+@@ -35 +45,2 @@
+-	memcpy(msg, buf, size);
++	if (size)
++		memcpy(msg, buf, size);
+@@ -49,4 +60,3 @@
+-	if (!ph || !ph->xops || !buf)
+-		return ret;
+-	ret = ph->xops->xfer_get_init(ph, GET_PARAM, tx_size + PROTOCOL_PAYLOAD_SIZE,
+-			SCMI_MAX_TX_RX_SIZE, &t);
++	if (!buf)
++		return -EINVAL;
++	ret = qcom_scmi_xfer_init(ph, GET_PARAM, buf, tx_size, &t);
+@@ -66 +76,3 @@
+-			return -EMSGSIZE;
++			ret = -EMSGSIZE;
++		} else {
++			memcpy(buf, t->rx.buf, t->rx.len);
+@@ -68 +79,0 @@
+-		memcpy(buf, t->rx.buf, t->rx.len);
+@@ -82,4 +93 @@
+-	if (!ph || !ph->xops)
+-		return ret;
+-	ret = ph->xops->xfer_get_init(ph, START_ACTIVITY, size + PROTOCOL_PAYLOAD_SIZE,
+-			SCMI_MAX_TX_RX_SIZE, &t);
++	ret = qcom_scmi_xfer_init(ph, START_ACTIVITY, buf, size, &t);
+@@ -93 +101,2 @@
+-	memcpy(msg, buf, size);
++	if (size)
++		memcpy(msg, buf, size);
+@@ -107,4 +116 @@
+-	if (!ph || !ph->xops)
+-		return ret;
+-	ret = ph->xops->xfer_get_init(ph, STOP_ACTIVITY, size + PROTOCOL_PAYLOAD_SIZE,
+-			SCMI_MAX_TX_RX_SIZE, &t);
++	ret = qcom_scmi_xfer_init(ph, STOP_ACTIVITY, buf, size, &t);
+@@ -118 +124,2 @@
+-	memcpy(msg, buf, size);
++	if (size)
++		memcpy(msg, buf, size);
+--- a/drivers/input/misc/qpnp-power-on.c
++++ b/drivers/input/misc/qpnp-power-on.c
+@@ -2426 +2426 @@
+-static int qpnp_pon_remove(struct platform_device *pdev)
++static void qpnp_pon_remove(struct platform_device *pdev)
+@@ -2444 +2444,4 @@
+-	return 0;
++	if (sys_reset_dev == pon)
++		sys_reset_dev = NULL;
++	if (modem_reset_dev == pon)
++		modem_reset_dev = NULL;
+@@ -2526,0 +2530 @@
++		.suppress_bind_attrs = true,
+--- a/drivers/irqchip/qcom-pdc.c
++++ b/drivers/irqchip/qcom-pdc.c
+@@ -528,2 +528,3 @@
+-static int qcom_pdc_init(struct device_node *node, struct device_node *parent)
+-{
++static int qcom_pdc_init(struct platform_device *pdev, struct device_node *parent)
++{
++	struct device_node *node = pdev->dev.of_node;
+--- a/drivers/mfd/qcom-i2c-pmic.c
++++ b/drivers/mfd/qcom-i2c-pmic.c
+@@ -804,0 +805 @@
++MODULE_DESCRIPTION("Qualcomm I2C PMIC interrupt and register controller");
+--- a/drivers/power/reset/qcom-reboot-reason.c
++++ b/drivers/power/reset/qcom-reboot-reason.c
+@@ -95 +95 @@
+-	reboot->nvmem_cell = nvmem_cell_get(reboot->dev, "restart_reason");
++	reboot->nvmem_cell = devm_nvmem_cell_get(reboot->dev, "restart_reason");
+@@ -102,14 +102 @@
+-	register_reboot_notifier(&reboot->reboot_nb);
+-
+-	platform_set_drvdata(pdev, reboot);
+-
+-	return 0;
+-}
+-
+-static int qcom_reboot_reason_remove(struct platform_device *pdev)
+-{
+-	struct qcom_reboot_reason *reboot = platform_get_drvdata(pdev);
+-
+-	unregister_reboot_notifier(&reboot->reboot_nb);
+-
+-	return 0;
++	return devm_register_reboot_notifier(reboot->dev, &reboot->reboot_nb);
+@@ -126 +112,0 @@
+-	.remove = qcom_reboot_reason_remove,
+--- a/drivers/rtc/rtc-pm8xxx.c
++++ b/drivers/rtc/rtc-pm8xxx.c
+@@ -651 +651 @@
+-	.remove_new	= pm8xxx_remove,
++	.remove	= pm8xxx_remove,
+--- a/drivers/soc/qcom/dcvs/pmu_lib.c
++++ b/drivers/soc/qcom/dcvs/pmu_lib.c
+@@ -320 +320 @@
+-int __qcom_pmu_read_all(int cpu, struct qcom_pmu_data *data, bool local)
++static int __qcom_pmu_read_all(int cpu, struct qcom_pmu_data *data, bool local)
+--- a/drivers/soc/qcom/dcvs/qcom_scmi_client.c
++++ b/drivers/soc/qcom/dcvs/qcom_scmi_client.c
+@@ -23,6 +23 @@
+-struct qcom_scmi_dev_node {
+-	struct scmi_device	*scmi_dev;
+-	int			inited;
+-};
+-
+-static struct qcom_scmi_dev_node qcom_scmi_devices[NUM_QCOM_SCMI_PLATFORMS];
++static struct scmi_device *qcom_scmi_devices[NUM_QCOM_SCMI_PLATFORMS];
+@@ -32 +27 @@
+-	struct qcom_scmi_dev_node *node;
++	struct scmi_device *sdev;
+@@ -39 +34 @@
+-	if (plat > NUM_QCOM_SCMI_PLATFORMS)
++	if ((unsigned int)plat >= NUM_QCOM_SCMI_PLATFORMS)
+@@ -43 +38,2 @@
+-		prot_found = false;
++		if (!of_device_is_available(np))
++			continue;
+@@ -45 +41 @@
+-		for_each_child_of_node(np, child) {
++		for_each_available_child_of_node(np, child) {
+@@ -60,2 +56,4 @@
+-	node = &qcom_scmi_devices[plat];
+-	if (!node || !node->inited)
++	of_node_put(np);
++
++	sdev = smp_load_acquire(&qcom_scmi_devices[plat]);
++	if (!sdev)
+@@ -63,2 +61 @@
+-
+-	if (!node->scmi_dev || !node->scmi_dev->handle)
++	if (!sdev->handle)
+@@ -67 +64 @@
+-	return node->scmi_dev;
++	return sdev;
+@@ -91,6 +88,2 @@
+-	/* Use sub_vendor_id to identify platform */
+-	for (i = 0; i < NUM_QCOM_SCMI_PLATFORMS; i++) {
+-		if (!strcmp(qcom_scmi_plat_names[i],
+-				handle->version->sub_vendor_id)) {
+-			qcom_scmi_devices[i].scmi_dev = sdev;
+-			qcom_scmi_devices[i].inited = 1;
++	for (i = 0; i < NUM_QCOM_SCMI_PLATFORMS; i++)
++		if (!strcmp(qcom_scmi_plat_names[i], handle->version->sub_vendor_id))
+@@ -98,12 +91,3 @@
+-		}
+-	}
+-	/* Assume CPUCP if no platform found */
+-	if (i == NUM_QCOM_SCMI_PLATFORMS) {
+-		if (qcom_scmi_devices[QCOM_PLAT_CPUCP].scmi_dev) {
+-			dev_err(&sdev->dev, "Missing sub_vendor_id and CPUCP scmi_dev already set\n");
+-			return -EINVAL;
+-		}
+-		pr_warn("qcom vendor scmi sub_vendor_id missing: defaulting to CPUCP\n");
+-		qcom_scmi_devices[QCOM_PLAT_CPUCP].scmi_dev = sdev;
+-		qcom_scmi_devices[QCOM_PLAT_CPUCP].inited = 1;
+-	}
++	/* Older CPUCP firmware does not provide the platform name. */
++	if (i == NUM_QCOM_SCMI_PLATFORMS)
++		i = QCOM_PLAT_CPUCP;
+@@ -111 +95,9 @@
+-	return 0;
++	return cmpxchg(&qcom_scmi_devices[i], NULL, sdev) ? -EBUSY : 0;
++}
++
++static void scmi_client_remove(struct scmi_device *sdev)
++{
++	int i;
++
++	for (i = 0; i < NUM_QCOM_SCMI_PLATFORMS; i++)
++		cmpxchg(&qcom_scmi_devices[i], sdev, NULL);
+@@ -122,0 +115,3 @@
++	.remove		= scmi_client_remove,
++	/* Consumers borrow the device for the lifetime of the fixed CPUCP bus. */
++	.driver.suppress_bind_attrs = true,
+--- a/drivers/soc/qcom/dcvs/trace-dcvs.h
++++ b/drivers/soc/qcom/dcvs/trace-dcvs.h
+@@ -36 +36 @@
+-		__assign_str(name, name);
++		__assign_str(name);
+@@ -109 +109 @@
+-		__assign_str(name, name);
++		__assign_str(name);
+@@ -149 +149 @@
+-		__assign_str(name, name);
++		__assign_str(name);
+@@ -181 +181 @@
+-		__assign_str(name, name);
++		__assign_str(name);
+@@ -210 +210 @@
+-		__assign_str(name, name);
++		__assign_str(name);
+@@ -244 +244 @@
+-		__assign_str(name, name);
++		__assign_str(name);
+@@ -280,2 +280,2 @@
+-		__assign_str(name, name);
+-		__assign_str(client, client);
++		__assign_str(name);
++		__assign_str(client);
+--- a/drivers/soc/qcom/qcom_aoss.c
++++ b/drivers/soc/qcom/qcom_aoss.c
+@@ -786 +786 @@
+-	.remove_new = qmp_remove,
++	.remove = qmp_remove,
+--- a/drivers/soc/qcom/qcom_cpucp.c
++++ b/drivers/soc/qcom/qcom_cpucp.c
+@@ -119 +119 @@
+-	unsigned long chan_id = (unsigned long)chan->con_priv;
++	unsigned long chan_id = chan - cpucp_ipc->chans;
+@@ -122,0 +123,5 @@
++
++	/* Only publish a channel after the mailbox core has installed chan->cl. */
++	spin_lock_irqsave(&cpucp_ipc->chans_locks[chan_id], flags);
++	chan->con_priv = (void *)chan_id;
++	spin_unlock_irqrestore(&cpucp_ipc->chans_locks[chan_id], flags);
+@@ -138 +143 @@
+-	unsigned long chan_id = (unsigned long)chan->con_priv;
++	unsigned long chan_id = chan - cpucp_ipc->chans;
+@@ -159 +164 @@
+-	unsigned long chan_id = (unsigned long)chan->con_priv;
++	unsigned long chan_id = chan - cpucp_ipc->chans;
+@@ -189 +193,0 @@
+-	mbox->chans[ind].con_priv = (void *)ind;
+@@ -204,5 +207,0 @@
+-	unsigned long i;
+-
+-	/* Initialize channel identifiers */
+-	for (i = 0; i < cpucp_ipc->num_chans; i++)
+-		cpucp_ipc->chans[i].con_priv = ERR_PTR(-EINVAL);
+@@ -241,2 +240,5 @@
+-	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "tx");
+-	if (!res) {
++	if (!desc->v2_mbox && !of_property_present(pdev->dev.of_node, "reg-names"))
++		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	else
++		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "tx");
++	if (!res || (!desc->v2_mbox && resource_size(res) < desc->send_reg + sizeof(u32))) {
+@@ -254,2 +256,5 @@
+-	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "rx");
+-	if (!res) {
++	if (!desc->v2_mbox && !of_property_present(pdev->dev.of_node, "reg-names"))
++		res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
++	else
++		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "rx");
++	if (!res || (!desc->v2_mbox && resource_size(res) < desc->chan_stride)) {
+@@ -281 +286,2 @@
+-	for (i = 0; i < cpucp_ipc->num_chans; i++)
++	/* IRQ registration precedes mailbox registration. No client is bound yet. */
++	for (i = 0; i < cpucp_ipc->num_chans; i++) {
+@@ -282,0 +289,2 @@
++		cpucp_ipc->chans[i].con_priv = ERR_PTR(-EINVAL);
++	}
+--- a/drivers/spmi/spmi-pmic-arb.c
++++ b/drivers/spmi/spmi-pmic-arb.c
+@@ -2465 +2465 @@
+-	.remove_new	= spmi_pmic_arb_remove,
++	.remove	= spmi_pmic_arb_remove,

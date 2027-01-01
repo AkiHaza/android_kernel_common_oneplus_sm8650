@@ -1173,3 +1173,273 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+ddk_config(
+    name = "pineapple_power_config",
+    kernel_build = _GKI,
+    kconfigs = ["Kconfig.power"],
+    defconfig = "power_defconfig",
+    deps = [":pineapple_fabric_config"],
+)
+
+ddk_headers(
+    name = "power_headers",
+    hdrs = [
+        "ack/drivers/base/regmap/internal.h",
+        "ack/drivers/firmware/arm_scmi/common.h",
+        "ack/drivers/firmware/arm_scmi/notify.h",
+        "ack/drivers/firmware/arm_scmi/protocols.h",
+        "fabric/include/soc/qcom/cmd-db.h",
+        "fabric/include/soc/qcom/rpmh.h",
+        "include/dt-bindings/input/qcom,qpnp-power-on.h",
+        "include/dt-bindings/regulator/qcom,rpmh-regulator-levels.h",
+        "include/linux/cpu_phys_log_map.h",
+        "include/linux/ipc_logging.h",
+        "include/linux/mailbox/qmp.h",
+        "include/linux/qcom_scmi_vendor.h",
+        "include/linux/qti-regmap-debugfs.h",
+        "include/linux/regulator/debug-regulator.h",
+        "include/linux/regulator/proxy-consumer.h",
+        "include/linux/soc/qcom/spmi-pmic-arb.h",
+        "include/soc/qcom/dcvs.h",
+        "include/soc/qcom/of_common.h",
+        "include/soc/qcom/pmu_lib.h",
+        "include/soc/qcom/qcom_llcc_pmu.h",
+        "io_include/linux/soc/qcom/smem.h",
+        "overlay/linux/firmware/qcom/qcom_scm.h",
+        "power/drivers/soc/qcom/dcvs/dcvs_private.h",
+        "power/drivers/soc/qcom/dcvs/trace-dcvs.h",
+        "power/drivers/soc/qcom/trace-aoss.h",
+        "power/include/linux/input/qpnp-power-on.h",
+    ],
+    includes = ["ack", "power/include", "include"],
+    linux_includes = ["io_include", "overlay", "fabric/include"],
+)
+
+ddk_module(
+    name = "qcom-pdc",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/irqchip/qcom-pdc.c"],
+    deps = [":power_headers", ":qcom-scm", ":qcom_ipc_logging"],
+    out = "qcom-pdc.ko",
+)
+
+ddk_module(
+    name = "qcom_aoss",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/soc/qcom/qcom_aoss.c"],
+    includes = ["power/drivers/soc/qcom"],
+    deps = [":power_headers", ":qcom_ipc_logging"],
+    out = "qcom_aoss.ko",
+)
+
+ddk_module(
+    name = "msm_qmp",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/mailbox/msm_qmp.c"],
+    deps = [":power_headers", ":qcom_aoss", ":qcom_ipc_logging", ":smem"],
+    out = "msm_qmp.ko",
+)
+
+ddk_module(
+    name = "qcom_cpucp",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/soc/qcom/qcom_cpucp.c"],
+    deps = [":power_headers"],
+    out = "qcom_cpucp.ko",
+)
+
+ddk_module(
+    name = "qcom_scmi_vendor",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/firmware/arm_scmi/qcom_scmi_vendor.c"],
+    deps = [":power_headers"],
+    out = "qcom_scmi_vendor.ko",
+)
+
+ddk_module(
+    name = "qcom_scmi_client",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/soc/qcom/dcvs/qcom_scmi_client.c"],
+    deps = [":power_headers"],
+    out = "qcom_scmi_client.ko",
+)
+
+ddk_module(
+    name = "qcom_llcc_pmu",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/perf/qcom_llcc_pmu.c"],
+    deps = [":power_headers"],
+    out = "qcom_llcc_pmu.ko",
+)
+
+ddk_module(
+    name = "qcom-pmu-lib",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/soc/qcom/dcvs/pmu_lib.c"],
+    deps = [":power_headers", ":qcom_llcc_pmu", ":qcom_scmi_client"],
+    out = "qcom-pmu-lib.ko",
+)
+
+ddk_module(
+    name = "dcvs_fp",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/soc/qcom/dcvs/dcvs_fp.c"],
+    deps = [":power_headers", ":cmd-db", ":qcom_rpmh"],
+    out = "dcvs_fp.ko",
+)
+
+ddk_module(
+    name = "qcom-dcvs",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = [
+        "power/drivers/soc/qcom/dcvs/dcvs.c",
+        "power/drivers/soc/qcom/dcvs/dcvs_epss.c",
+        "power/drivers/soc/qcom/dcvs/dcvs_icc.c",
+        "power/drivers/soc/qcom/dcvs/trace-dcvs.c",
+    ],
+    includes = ["power/drivers/soc/qcom/dcvs"],
+    deps = [":power_headers", ":dcvs_fp"],
+    out = "qcom-dcvs.ko",
+)
+
+ddk_module(
+    name = "rpmh-regulator",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/regulator/rpmh-regulator.c"],
+    deps = [
+        ":power_headers",
+        ":cmd-db",
+        ":debug-regulator",
+        ":proxy-consumer",
+        ":qcom_ipc_logging",
+        ":qcom_rpmh",
+    ],
+    out = "rpmh-regulator.ko",
+)
+
+ddk_module(
+    name = "qti-regmap-debugfs",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/base/regmap/qti-regmap-debugfs.c"],
+    deps = [":power_headers"],
+    out = "qti-regmap-debugfs.ko",
+)
+
+ddk_module(
+    name = "qcom-i2c-pmic",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/mfd/qcom-i2c-pmic.c"],
+    deps = [":power_headers", ":qti-regmap-debugfs"],
+    out = "qcom-i2c-pmic.ko",
+)
+
+ddk_module(
+    name = "qcom-spmi-pmic",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/mfd/qcom-spmi-pmic.c"],
+    deps = [":power_headers", ":qti-regmap-debugfs"],
+    out = "qcom-spmi-pmic.ko",
+)
+
+ddk_module(
+    name = "spmi-pmic-arb",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/spmi/spmi-pmic-arb.c"],
+    deps = [":power_headers"],
+    out = "spmi-pmic-arb.ko",
+)
+
+ddk_module(
+    name = "rtc-pm8xxx",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/rtc/rtc-pm8xxx.c"],
+    deps = [":power_headers"],
+    out = "rtc-pm8xxx.ko",
+)
+
+ddk_module(
+    name = "nvmem_qcom-spmi-sdam",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/nvmem/qcom-spmi-sdam.c"],
+    deps = [":power_headers"],
+    out = "nvmem_qcom-spmi-sdam.ko",
+)
+
+ddk_module(
+    name = "pmic-pon-log",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/soc/qcom/pmic-pon-log.c"],
+    deps = [":power_headers", ":qcom_ipc_logging"],
+    out = "pmic-pon-log.ko",
+)
+
+ddk_module(
+    name = "qpnp-power-on",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/input/misc/qpnp-power-on.c"],
+    deps = [":power_headers"],
+    out = "qpnp-power-on.ko",
+)
+
+ddk_module(
+    name = "qcom-reboot-reason",
+    kernel_build = _GKI,
+    config = ":pineapple_power_config",
+    srcs = ["power/drivers/power/reset/qcom-reboot-reason.c"],
+    local_defines = ["OPLUS_OEM_BOOT_MODE"],
+    deps = [":power_headers"],
+    out = "qcom-reboot-reason.ko",
+)
+
+filegroup(
+    name = "pineapple_power",
+    srcs = [
+        ":pineapple_fabric",
+        ":qcom-pdc",
+        ":qcom_aoss",
+        ":msm_qmp",
+        ":qcom_cpucp",
+        ":qcom_scmi_vendor",
+        ":qcom_scmi_client",
+        ":qcom_llcc_pmu",
+        ":qcom-pmu-lib",
+        ":dcvs_fp",
+        ":qcom-dcvs",
+        ":rpmh-regulator",
+        ":qti-regmap-debugfs",
+        ":qcom-i2c-pmic",
+        ":qcom-spmi-pmic",
+        ":spmi-pmic-arb",
+        ":rtc-pm8xxx",
+        ":nvmem_qcom-spmi-sdam",
+        ":pmic-pon-log",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# The 6.1 PON integration and OEM restart codes are waffle selections.
+filegroup(
+    name = "waffle_power",
+    srcs = [":pineapple_power", ":qpnp-power-on", ":qcom-reboot-reason"],
+    visibility = ["//visibility:public"],
+)

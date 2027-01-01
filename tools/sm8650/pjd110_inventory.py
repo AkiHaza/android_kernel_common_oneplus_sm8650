@@ -170,17 +170,32 @@ def size_check(lz4, tmp, label, files, selected):
     path.unlink()
 
 
+def ddk_selection(deps, candidates):
+    from core_modules import ddk_names
+    expect = {"sched-walt.ko", "gunyah_qcom.ko", "ufs_qcom.ko", "oplus_bsp_sched_assist.ko",
+              "oplus_bsp_frame_boost.ko", "oplus_bsp_eas_opt.ko"}
+    require(set(candidates) == expect, "review isolated Kbuild outputs")
+    for power in (False, True):
+        names = ddk_names(power)
+        if {n + ".ko" for n in names} | expect == set(deps):
+            return names, power
+    raise ValueError("unrecognized candidate dependency graph")
+
+
 def compare_build(args, tmp, report, order, hard, graph):
     device = args.bin / "device/oneplus/sm8650"
-    ddk = index(device.glob("*/*.ko"))
     candidates = index((args.candidate / "modules").glob("*.ko"))
-    built = ddk | candidates
     deps = dependencies(args.candidate / "modules.dep")
-    require(len(ddk) == 62 and len(candidates) == 6 and len(built) == 68 and deps.keys() == built.keys(),
-            "review candidate outputs")
+    names, power = ddk_selection(deps, candidates)
+    ddk = index(device / n / (n + ".ko") for n in names)
+    built = ddk | candidates
+    require(len(built) == len(names) + len(candidates), "overlapping DDK and candidate modules")
+    if power:
+        from power_checks import compare_stock
+        compare_stock(tmp / "ramdisk0", built)
     matched = hard & built.keys()
     needed = closure(matched, deps)
-    require(len(ddk.keys() & hard) == 54 and candidates.keys() <= hard
+    require(len(ddk.keys() & hard) == (74 if power else 54) and candidates.keys() <= hard
             and needed - hard == {"icc-clk.ko"} and "icc-clk.ko" in deps["ufs_qcom.ko"],
             "early 6.18 dependencies changed")
     require("icc_clk" in {normalize(n) for n in run("modinfo", "-F", "depends", ddk["clk-qcom.ko"]).split(",")},
@@ -196,8 +211,10 @@ def compare_build(args, tmp, report, order, hard, graph):
         rows.append(f"{pos}\t{n}\t{kind}\t{len(graph[n])}\t{count}")
     (report / "pjd110-early.tsv").write_text("\n".join(rows) + "\n")
     (report / "matched-closure.txt").write_text("".join(n + "\n" for n in sorted(needed)))
-    print("144 stock hard closure: 54 DDK, 6 candidates,", len(hard - matched), "pending.")
-    print("The 60 matching names need 61 local modules including icc-clk.ko. Not a load order.")
+    print(f"{len(hard)} stock hard closure: {len(ddk.keys() & hard)} DDK, {len(candidates)} candidates, "
+          f"{len(hard - matched)} pending.")
+    print(f"The {len(matched)} matching names need {len(needed)} local modules including icc-clk.ko. "
+          "Not a load order.")
     size_check(args.lz4, tmp, "partial-6.18", built, needed)
 
 
