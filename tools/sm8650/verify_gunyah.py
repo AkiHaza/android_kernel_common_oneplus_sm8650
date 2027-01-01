@@ -43,6 +43,12 @@ PLATFORM = {
     "gh_tlmm_vm_mem_access": ("adapt/soc/gh_tlmm_vm_mem_access.c",),
 }
 
+EARLY = {
+    "phy-qcom-ufs": ("adapt/phy/phy-qcom-ufs.c",),
+    "phy-qcom-ufs-qmp-v4-pineapple": ("adapt/phy/phy-qcom-ufs-qmp-v4-pineapple.c",),
+    "sched-penalty": ("sched/penalty.c",),
+}
+
 
 def run(*cmd):
     return subprocess.check_output(cmd, text=True).strip()
@@ -129,7 +135,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("bazel_bin", type=Path, help="Kleaf bazel-bin output directory")
-    parser.add_argument("--platform", action="store_true", help="check pineapple_platform")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--early", action="store_true", help="check pineapple_early")
+    group.add_argument("--platform", action="store_true", help="check pineapple_platform")
     args = parser.parse_args()
     revisions = {name: rev for name, rev, _, _ in projects()}
     release = "6.18.70-android17-6-g" + revisions["common"][:12] + "-4k"
@@ -151,7 +159,7 @@ def main():
         require(required <= settings, f"{label}: missing {sorted(required - settings)}")
     require(expected <= config, f"missing configuration {sorted(expected - config)}")
     targets = SOURCES.copy()
-    if args.platform:
+    if args.platform or args.early:
         targets.update(PLATFORM)
         io = set((device / "pineapple_io_config/out_dir/.config").read_text().splitlines())
         inherited = {s for s in config if s.startswith("CONFIG_") and "=" in s}
@@ -159,6 +167,26 @@ def main():
         require(inherited <= io, f"IO config dropped settings: {sorted(inherited - io)}")
         require(additions <= io, f"IO config missing settings: {sorted(additions - io)}")
         require("CONFIG_CFI_PERMISSIVE=y" not in io, "IO config: permissive CFI")
+    if args.early:
+        targets.update(EARLY)
+        ufs = set((device / "pineapple_ufs_config/out_dir/.config").read_text().splitlines())
+        inherited = {s for s in io if s.startswith("CONFIG_") and "=" in s}
+        additions = set((HERE / "ddk/ufs_defconfig").read_text().splitlines())
+        additions.add("CONFIG_PHY_QCOM_UFS_V4=m")
+        require(inherited <= ufs, f"UFS config dropped settings: {sorted(inherited - ufs)}")
+        require(additions <= ufs, f"UFS config missing settings: {sorted(additions - ufs)}")
+        require("CONFIG_CFI_PERMISSIVE=y" not in ufs, "UFS config: permissive CFI")
+        require({"CONFIG_ANDROID_VENDOR_HOOKS=y", "CONFIG_TRACEPOINTS=y", "CONFIG_PROC_SYSCTL=y",
+                 "CONFIG_SYSFS=y"} <= config, "missing sched-penalty prerequisites")
+        penalty = device / "sched-penalty/sched-penalty.ko"
+        soft = set(run("modinfo", "-F", "softdep", penalty).splitlines())
+        require(soft == {"post: sched-walt", "post: msm_performance"}, "penalty softdeps changed")
+        require("cleanup_module" not in run("readelf", "-Ws", penalty).split(),
+                "sched-penalty must stay loaded for the restricted hook")
+        refs = crc_table(run("modprobe", "--show-modversions", penalty))
+        require({"android_rvh_probe_register", "__tracepoint_android_rvh_before_do_sched_yield",
+                 "proc_dointvec_minmax", "register_sysctl_sz", "unregister_sysctl_table",
+                 "usleep_range_state"} <= refs.keys(), "missing sched-penalty interfaces")
     providers = {}
     for row in (base / "common/kernel_aarch64/Module.symvers").read_text().splitlines():
         value, symbol, owner, *_ = row.split()

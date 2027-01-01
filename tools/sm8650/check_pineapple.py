@@ -63,11 +63,50 @@ def check_ids(old, new, definitions):
     print("Matched stock SoC names for 557 and 577.")
 
 
+def check_ufs(package, msm61, dt):
+    name = "phy-qcom-ufs-qmp-v4-pineapple"
+    original = msm61 / "drivers/phy/qualcomm"
+    adapted = package / "adapt/phy"
+    header = (adapted / (name + ".h")).read_bytes()
+    require(header == (original / (name + ".h")).read_bytes(), "stock UFS calibration changed")
+    old = (original / (name + ".c")).read_text()
+    new = (adapted / (name + ".c")).read_text()
+    for key in ("phy_v4_ops", "ufs_qcom_phy_qmp_v4_of_match"):
+        require(table(old, key) == table(new, key), f"UFS {key} changed")
+    for key in ("phy_calibrate", "get_tx_hs_equalizer"):
+        pattern = rf"\bufs_qcom_phy_qmp_v4_{key}\([^;]+?\n\{{(.*?)\n\}}"
+        require(capture(old, pattern) == capture(new, pattern), f"UFS {key} changed")
+
+    base = (dt / "qcom/pineapple.dtsi").read_text()
+    phy = capture(base, r"ufsphy_mem:\s*ufsphy_mem@1d80000\s*\{([^{}]*)\};")
+    host = capture(base, r"ufshc_mem:\s*ufshc@1d84000\s*\{(.*?)\n\t\};")
+    for node in (phy, host):
+        require("lanes-per-direction = <2>;" in node, "expected a two-lane UFS link")
+    require("resets = <&ufshc_mem 0>;" in phy and "phys = <&ufsphy_mem>;" in host,
+            "UFS host / PHY references changed")
+    for project in ("22825", "22877"):
+        board = (dt / f"oplus/waffle-{project}-pineapple-overlay.dts").read_text()
+        require('#include "../qcom/pineapple-mtp-overlay.dts"' in board, f"{project} base overlay")
+    mtp = (dt / "qcom/pineapple-mtp-overlay.dts").read_text()
+    require('#include "pineapple-mtp.dtsi"' in mtp, "unexpected MTP include")
+    config = (dt / "qcom/pineapple-mtp.dtsi").read_text()
+    phy = capture(config, r"&ufsphy_mem\s*\{([^{}]*)\};")
+    host = capture(config, r"&ufshc_mem\s*\{([^{}]*)\};")
+    compat = "qcom,ufs-phy-qmp-v4-pineapple"
+    require(f'compatible = "{compat}";' in phy and f'"{compat}"' in new, "UFS compatible")
+    require("vdd-phy-gdsc-supply = <&gcc_ufs_mem_phy_gdsc>;" in phy, "UFS domain")
+    require("reset-gpios = <&tlmm 210 GPIO_ACTIVE_LOW>;" in host, "UFS reset GPIO")
+    require(all('status = "ok";' in s for s in (phy, host)), "UFS disabled in MTP")
+    print("Matched the stock UFS calibration header, callbacks and aliases.")
+    print("Matched waffle 22825/22877 MTP includes, two lanes, PHY domain and host reset.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("msm61", type=Path)
     parser.add_argument("vendor", type=Path)
+    parser.add_argument("--ufs", action="store_true", help="include UFS PHY and waffle MTP checks")
     args = parser.parse_args()
     pkg = args.workspace / "device/oneplus/sm8650"
     dts = args.vendor / "kernel_platform/qcom/proprietary/devicetree/qcom/pineapple.dtsi"
@@ -76,6 +115,8 @@ def main():
     check_ids((args.msm61 / "drivers/soc/qcom/socinfo.c").read_text(),
               (pkg / "adapt/soc/socinfo.c").read_text(),
               (pkg / "io_include/dt-bindings/arm/qcom,ids.h").read_text())
+    if args.ufs:
+        check_ufs(pkg, args.msm61, dts.parent.parent)
     print("Source-level checks only. DT overlays, pin ownership and hardware remain untested.")
 
 
