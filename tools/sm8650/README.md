@@ -51,3 +51,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [国行 PJD110 固件核对](../../docs/sm8650/pjd110.md)使用 `pjd110_inventory.py`，需要已解包的 CN01 目录、匹配的候选报告和本地 lz4。检查九个输入哈希、四份加载清单、原厂导入和导出、软硬依赖、F2FS 加密要求、24 个 DT 合并结果和 6.18 同名模块。只读固件，产出统计与对照清单，无需运行刷机软件。
 
 [一加 12 中断、CPUCP 与供电](../../docs/sm8650/power.md)用 `power_ddk.py` 准备 20 个新增模块，`check_power_cases.py` 在主机模拟实际厂商 SCMI 命令。公共目标 `pineapple_power` 包含 80 个模块，`waffle_power` 包含 82 个。用 `verify_gunyah.py --power` 和 `check_callbacks.py --power` 检查产物。`core_abi.py --power` 可生成扩展到 88 项的隔离报告。国行清单现在按报告选择对应的 DDK 集合。两批内核基底有别，仍需正式 ABI 评审与实机验证。
+
+[一加 12 调度和调频](../../docs/sm8650/waffle-scheduler.md)用 `core_abi.py --waffle-sched` 在独立副本中准备 18 个候选并与 82 个 DDK 核对。运行 `check_waffle_sched_cases.py` 可单独模拟初始化、任务选择、组 boost、限频和四域频率映射。国行早期清单使用 100 项报告，旧的 68 和 88 项入口仍可运行。
