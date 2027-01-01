@@ -1,0 +1,141 @@
+diff --git a/kernel/sched/walt/walt.h b/kernel/sched/walt/walt.h
+--- a/kernel/sched/walt/walt.h
++++ b/kernel/sched/walt/walt.h
+@@ -1137,3 +1137 @@
+-static inline bool __task_fits_capacity(struct task_struct *p,
+-					int dst_cpu,
+-					unsigned long capacity)
++static inline unsigned int walt_capacity_margin(struct task_struct *p, int dst_cpu)
+@@ -1147,2 +1144,0 @@
+-	unsigned long util = 0;
+-	u64 demand, other_demand;
+@@ -1177,0 +1174,11 @@
++
++	return margin;
++}
++
++static inline bool __task_fits_capacity(struct task_struct *p,
++					int dst_cpu,
++					unsigned long capacity)
++{
++	unsigned int margin = walt_capacity_margin(p, dst_cpu);
++	unsigned long util;
++	u64 demand, other_demand;
+diff --git a/kernel/sched/walt/oem_sched/oem_fair.c b/kernel/sched/walt/oem_sched/oem_fair.c
+--- a/kernel/sched/walt/oem_sched/oem_fair.c
++++ b/kernel/sched/walt/oem_sched/oem_fair.c
+@@ -23 +23 @@
+-bool task_high_load(struct task_struct *tsk)
++static bool task_high_load(struct task_struct *tsk)
+@@ -27 +26,0 @@
+-	unsigned long max_capacity = cpu_rq(cpu)->rd->max_cpu_capacity;
+@@ -39 +38 @@
+-	if (capacity == max_capacity)
++	if (is_max_possible_cluster_cpu(cpu))
+@@ -42,4 +41,2 @@
+-	if (capacity_orig_of(task_cpu(tsk)) > capacity_orig_of(cpu))
+-		margin = sched_capacity_margin_down[cpu];
+-	else
+-		margin = sched_capacity_margin_up[task_cpu(tsk)];
++	/* Use WALT's cgroup/cluster margins with the original Oplus load. */
++	margin = walt_capacity_margin(tsk, cpu);
+@@ -50 +47 @@
+-bool task_high_load(struct task_struct *tsk)
++static bool task_high_load(struct task_struct *tsk)
+diff --git a/kernel/sched/walt/oem_sched/trace_oem_sched.h b/kernel/sched/walt/oem_sched/trace_oem_sched.h
+--- a/kernel/sched/walt/oem_sched/trace_oem_sched.h
++++ b/kernel/sched/walt/oem_sched/trace_oem_sched.h
+@@ -63 +63 @@
+-#define TRACE_INCLUDE_PATH ../../kernel/sched/walt/oem_sched
++#define TRACE_INCLUDE_PATH kernel/sched/walt/oem_sched
+diff --git a/kernel/sched/walt/benchmark_test.c b/kernel/sched/walt/benchmark_test.c
+--- a/kernel/sched/walt/benchmark_test.c
++++ b/kernel/sched/walt/benchmark_test.c
+@@ -9 +9 @@
+-#include <linux/kmemleak.h>
++#include <linux/sysctl.h>
+@@ -13 +13 @@
+-#include "../sched.h"
++#include "kernel/sched/sched.h"
+@@ -221,2 +221,2 @@
+-static int proc_multi_thread_handler(struct ctl_table *table,
+-	int write, void __user *buffer, size_t *lenp,
++static int proc_multi_thread_handler(const struct ctl_table *table,
++	int write, void *buffer, size_t *lenp,
+@@ -228 +228 @@
+-	if (!write)
++	if (ret || !write)
+@@ -231,2 +231 @@
+-	if (sysctl_multi_thread) {
+-	} else {
++	if (!sysctl_multi_thread) {
+@@ -268 +267 @@
+-struct ctl_table bm_table[] = {
++static const struct ctl_table bm_table[] = {
+@@ -278 +276,0 @@
+-	{ }
+@@ -281,21 +279,3 @@
+-struct ctl_table bm_base_table[] = {
+-	{
+-		.procname	= "bmcpu",
+-		.mode		= 0555,
+-		.child		= bm_table,
+-	},
+-	{ },
+-};
+-
+-static int bm_proc_init(void)
+-{
+-	struct ctl_table_header *hdr;
+-
+-	hdr = register_sysctl_table(bm_base_table);
+-	kmemleak_not_leak(hdr);
+-
+-	return 0;
+-}
+-
+-void benchmark_init(void)
+-{
++int benchmark_init(void)
++{
++	struct ctl_table_header *header;
+@@ -303,6 +282,0 @@
+-
+-	ret = bm_proc_init();
+-	if (ret) {
+-		pr_err("bm_proc_init failed, ret=%d\n", ret);
+-		return;
+-	}
+@@ -317,0 +292,4 @@
++	header = register_sysctl("bmcpu", bm_table);
++	if (!header)
++		return -ENOMEM;
++
+@@ -320,6 +298,3 @@
+-		pr_err("register set_cpus_allowed_comm hooks failed, ret=%d\n", ret);
+-}
+-
+-void benchmark_exit(void)
+-{
+-}
++		unregister_sysctl_table(header);
++	return ret;
++}
+diff --git a/kernel/sched/walt/benchmark_test.h b/kernel/sched/walt/benchmark_test.h
+--- a/kernel/sched/walt/benchmark_test.h
++++ b/kernel/sched/walt/benchmark_test.h
+@@ -24 +24 @@
+-void benchmark_init(void);
++int benchmark_init(void);
+diff --git a/kernel/sched/walt/trace.h b/kernel/sched/walt/trace.h
+--- a/kernel/sched/walt/trace.h
++++ b/kernel/sched/walt/trace.h
+@@ -2209 +2209 @@
+-#define TRACE_INCLUDE_PATH ../../kernel/sched/walt
++#define TRACE_INCLUDE_PATH kernel/sched/walt
+diff --git a/kernel/sched/walt/perf_trace_counters.h b/kernel/sched/walt/perf_trace_counters.h
+--- a/kernel/sched/walt/perf_trace_counters.h
++++ b/kernel/sched/walt/perf_trace_counters.h
+@@ -235 +235 @@
+-#define TRACE_INCLUDE_PATH ../../kernel/sched/walt
++#define TRACE_INCLUDE_PATH kernel/sched/walt
