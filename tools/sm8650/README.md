@@ -35,3 +35,5 @@ python3 tools/sm8650/workspace.py "$root" --manifest > "$root/out/sm8650.xml"
 [四组调度联合预检](../../docs/sm8650/sched-probe.md)用 `sched_probe.py` 交叉检查实际位码导出和现有 symvers。加 `--require-kmi` 时，缺少内核导出会以非零状态结束。另用 `check_sched_cases.py` 运行主机边界测试。
 
 [一加 UFS 扩展预检](../../docs/sm8650/ufs-probe.md)使用 `ufs_probe.py` 在隔离副本编译四个扩展和临时 ACK 核心，用 `--require-kmi` 检查真实符号缺口。运行 `check_ufs_cases.py` 另行验证查询和休眠的主机模拟用例。
+
+给 UFS 预检添加 `--esi` 会同时启用 `--hooks`，对照实际 vmlinux 并编译独立 ESI 路径和 IPC 日志。用 `minidump_probe.py --cases` 继续检查 IPC 的两个厂商依赖和 DMA 迭代。详见[复现步骤和缺口](../../docs/sm8650/ufs-probe.md#esi-中断及日志链路)。

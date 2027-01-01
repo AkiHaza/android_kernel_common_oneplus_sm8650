@@ -109,3 +109,15 @@ gunyah_qcom 所需的两个平台钩子未在当前 GKI 导出，需结合其他
 - [ed4bbd32e](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/ed4bbd32e6ed989d3037331b61cc71a969c007b3) 用主机模拟覆盖跨控制器隔离、错误清理、返回长度和三处注册失败回滚。
 
 [回调验证](sm8650/ufs-probe.md#控制器回调和请求身份)通过，三个现有 vmlinux 调用点与候选位码 kCFI 一致。110/111 个外部引用匹配，严格检查仍缺查询接口。27 个单元测试、两个 UFS 主机程序和已有 24 个模块的回归检查通过。无新增正式构建，未使用子代理，未操作设备。下一步审查 ESI 的 MSI 分配和回收、CPU 上线与 IPC 日志提供者。
+
+## 2027-01-01 · UFS ESI、IPC 及 minidump
+
+| 提交 | 改动和审阅重点 |
+|---|---|
+| [3cfc05c34](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/3cfc05c346847d42f8bf116c9ec3720570d008a7) | 独立编译 ESI 中断路径和高通 IPC 日志，按控制器保存 IRQ 和亲和性，避免重复增加休眠时间 |
+| [bb304403c](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/bb304403c662c0433e02e21fa9165f5c79e06f6e) | 模拟 MSI、向量、IRQ 和 CPU 热插拔回滚，检查申请和释放的标识一致 |
+| [8d0f428e2](https://github.com/AkiHaza/android_kernel_common_oneplus_sm8650/commit/8d0f428e2d7ee3e35e2cf3f884443c6ed219a84e) | 跟踪到 SMEM minidump，复用 WALT 空间检查，适配 DMA 迭代并验证引用回收 |
+
+[联合验证和接口清单](sm8650/ufs-probe.md#esi-中断及日志链路)记录四个扩展对象、独立 ESI 代码与七个诊断源文件的结果。IPC 的 47 条导入均找到位码或现有符号提供者。综合已核查的 Gunyah、调度与 UFS，实际 GKI 缺少七个不同导出，其中四个已见于 System.map，三个只在隔离候选中实现。
+
+本批复跑 27 个 Python 测试、三个 UFS 模拟程序和 DMA 迭代主机测试。严格检查按预期拒绝缺失导出。累计仍为一次内核全编、五次模块增量、24 个未签名模块。未使用子代理，未操作设备。下一步继续主控制器的 MCQ 资源、SCSI ioctl、ICE 和启动依赖，待真实 DDK 目标具备条件后再做增量。
